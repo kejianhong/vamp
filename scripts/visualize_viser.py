@@ -42,7 +42,7 @@ def main(
     (vamp_module, planner_func, plan_settings, simp_settings) = vamp.configure_robot_and_planner_with_kwargs("panda", planner, **kwargs)
 
     # Create an attachment offset on the Z-axis from the end-effector frame
-    tf = np.identity(4)
+    tf = np.identity(4, dtype=np.float32)
     tf[:3, 3] = np.array([0, 0, attachment_offset])
     attachment = vamp.Attachment(tf)
 
@@ -51,18 +51,18 @@ def main(
 
     robot_dir = Path(__file__).parents[1] / "resources" / "panda"
     server, robot = setup_viser_with_robot(robot_dir, "panda_spherized.urdf")
-    robot.update_cfg(a)
+    robot.update_cfg(np.asarray(a, dtype=np.float64))
 
     e = vamp.Environment()
     for sphere in problem:
         e.add_sphere(vamp.Sphere(sphere, obstacle_radius))
 
-    _problem_sphere_handles = add_spheres(server, np.array(problem), np.array([obstacle_radius] * len(problem)))
+    _problem_sphere_handles = add_spheres(server, np.array(problem).tolist(), np.array([obstacle_radius] * len(problem)).tolist())
 
     # Add the attchment to the VAMP environment
     e.attach(attachment)
     # Add attachment sphere to visualization
-    attachment_sph = add_spheres(server, np.zeros((1, 3)), np.array([attachment_radius]), colors=[[0, 255, 0]])
+    attachment_sph = add_spheres(server, np.zeros((1, 3)).tolist(), np.array([attachment_radius]).tolist(), colors=[[0, 255, 0]])
 
     # Update attachment sphere positions corresponding to the waypoints.
     # this could also be made into a callable that can be called during trajectory viz

@@ -12,11 +12,6 @@ try:
 except:
     raise ImportError("Failed to import OMPL Python bindings.")
 
-try:
-    import pandas as pd
-except ImportError:
-    raise RuntimeError("pandas is not installed!")
-
 
 def solve(start, goals, simulator: vpb.PyBulletSimulator, planning_time: float = 30.0, planner: str = "RRTConnect", **kwargs):
     space = ob.RealVectorStateSpace()
@@ -39,7 +34,7 @@ def solve(start, goals, simulator: vpb.PyBulletSimulator, planning_time: float =
 
     ss = og.SimpleSetup(space)
     si = ss.getSpaceInformation()
-    ss.setStateValidityChecker(ob.StateValidityCheckerFn(valid))
+    si.setStateValidityChecker(ob.StateValidityCheckerFn(valid))
 
     si.setStateValidityCheckingResolution(0.001)
 
@@ -64,7 +59,7 @@ def solve(start, goals, simulator: vpb.PyBulletSimulator, planning_time: float =
     result = ss.solve(planning_time)
 
     if result and ss.haveExactSolutionPath():
-        ss.simplifySolution()
+        ss.simplifySolution(1.0)
         path = ss.getSolutionPath()
         path.interpolate(100)
 

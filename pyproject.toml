@@ -45,3 +45,26 @@ line-length = 65535
 quote-style = "double"
 skip-magic-trailing-comma = false
 line-ending = "auto"
+
+[tool.pyright]
+include = ["scripts", "src/vamp"]
+pythonVersion = "3.11"
+typeCheckingMode = "strict"
+reportUnnecessaryTypeIgnoreComment = "error"
+
+[[tool.pyright.executionEnvironments]]
+root = "src/vamp"
+reportMissingParameterType = "error"
+
+[[tool.pyright.executionEnvironments]]
+root = "scripts"
+reportUnknownMemberType = "none"
+reportUnknownVariableType = "none"
+reportUnknownArgumentType = "none"
+reportUnknownParameterType = "none"
+reportUnknownLambdaType = "none"
+reportMissingParameterType = "none"
+reportMissingTypeArgument = "none"
+reportMissingTypeStubs = "none"
+reportUntypedFunctionDecorator = "none"
+reportAttributeAccessIssue = "none"

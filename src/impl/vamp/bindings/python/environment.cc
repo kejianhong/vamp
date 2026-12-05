@@ -307,6 +307,8 @@ void vamp::binding::init_environment(nanobind::module_ &pymodule)
             return {filtered, vamp::utils::get_elapsed_nanoseconds(start_time)};
         });
 
+    nb::class_<vc::CAPT>(pymodule, "CAPT", "Compressed point cloud acceleration structure.");
+
     nb::class_<vc::Attachment<float>>(pymodule, "Attachment")
         .def(
             "__init__",
@@ -317,7 +319,10 @@ void vamp::binding::init_environment(nanobind::module_ &pymodule)
                 new (q) vc::Attachment<float>(iso);
             },
             "Constructor for an attachment centered at a relative transform from the end-effector.")
-        .def_prop_ro("relative_frame", [](vc::Attachment<float> &a) { return a.tf; })
+        .def_prop_ro(
+            "relative_frame",
+            [](vc::Attachment<float> &a) -> Eigen::Matrix4f { return a.tf.matrix(); },
+            "Transform of the attachment relative to the end-effector.")
         .def(
             "add_sphere",
             [](vc::Attachment<float> &a, collision::Sphere<float> &sphere)

@@ -1,6 +1,8 @@
 #pragma once
 
 #include <vamp/vector.hh>
+#include <vamp/vector/math.hh>
+#include <vamp/collision/validity.hh>
 
 namespace vamp::robots
 {

@@ -1,7 +1,7 @@
 import pickle
 import time
 from pathlib import Path
-from typing import List, Union
+from typing import Any, List, Union
 
 import pandas as pd
 from fire import Fire
@@ -48,14 +48,14 @@ def main(
 
     (vamp_module, planner_func, plan_settings, simp_settings) = vamp.configure_robot_and_planner_with_kwargs(robot, planner, **kwargs)
 
-    sampler = getattr(vamp_module, sampler)()
+    sampler_obj: Any = getattr(vamp_module, sampler)()
 
     total_problems = 0
     valid_problems = 0
     failed_problems = 0
 
     tick = time.perf_counter()
-    results = []
+    results: List[dict[str, Any]] = []
     for name, pset in problems["problems"].items():
         if name not in problem:
             continue
@@ -86,17 +86,18 @@ def main(
 
                 pointcloud_results = {"original_pointcloud_size": len(original_pc), "filtered_pointcloud_size": len(filtered_pc), "filter_time": pd.Timedelta(nanoseconds=filter_time), "capt_build_time": pd.Timedelta(nanoseconds=build_time)}
             else:
+                pointcloud_results = {}
                 env = vamp.problem_dict_to_vamp(data)
 
-            sampler.reset()
-            sampler.skip(skip_rng_iterations)
+            sampler_obj.reset()
+            sampler_obj.skip(skip_rng_iterations)
             for _ in range(trials):
-                result = planner_func(data["start"], data["goals"], env, plan_settings, sampler)
+                result = planner_func(data["start"], data["goals"], env, plan_settings, sampler_obj)
                 if not result.solved:
                     failures.append(i)
                     break
 
-                simple = vamp_module.simplify(result.path, env, simp_settings, sampler)
+                simple = vamp_module.simplify(result.path, env, simp_settings, sampler_obj)
 
                 trial_result = vamp.results_to_dict(result, simple)
                 if pointcloud:
@@ -115,7 +116,7 @@ def main(
 
     tock = time.perf_counter()
 
-    df = pd.DataFrame.from_dict(results)
+    df = pd.DataFrame(results)
 
     # Convert to microseconds
     df["planning_time"] = df["planning_time"].dt.microseconds
@@ -151,6 +152,7 @@ def main(
     ].describe(percentiles=[0.25, 0.5, 0.75, 0.95])
     cost_stats.drop(index=["count"], inplace=True)
 
+    pointcloud_stats: Any = None
     if pointcloud:
         pointcloud_stats = df[
             [
@@ -187,7 +189,7 @@ def main(
         )
     )
 
-    if pointcloud:
+    if pointcloud and pointcloud_stats is not None:
         print(
             tabulate(
                 pointcloud_stats,

@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Convergence benchmark comparing asymptotically optimal planners on sphere cage.
 
 Runs each planner at increasing iteration budgets and plots cost vs wall-clock time.
@@ -158,7 +157,7 @@ def plot_multi_seed(planner_list, budgets, env, start, goal, max_time_s, n_seeds
                 break
 
             seed_results = []
-            for seed_idx, skip in enumerate(skip_offsets):
+            for _seed_idx, skip in enumerate(skip_offsets):
                 plan_t, raw_c, simp_c, total_t = run_planner(planner_name, budget, env, start, goal, skip=skip)
                 seed_results.append((plan_t, raw_c, simp_c, total_t))
 

@@ -48,7 +48,7 @@ def main(
 
     robot_dir = Path(__file__).parents[1] / "resources" / "panda"
     server, robot = setup_viser_with_robot(robot_dir, "panda_spherized.urdf")
-    robot.update_cfg(a)
+    robot.update_cfg(np.asarray(a, dtype=np.float64))
 
     e = vamp.Environment()
 

@@ -48,13 +48,13 @@ def main(
 
     point_cloud = np.vstack([vamp.pointcloud.sphere_sample_surface(center, obstacle_radius, points_per_sphere, 0.0) for center in problem]).astype(np.float32)
 
-    (vamp_module, planner_func, plan_settings, simp_settings) = vamp.configure_robot_and_planner_with_kwargs("panda", planner, **kwargs)
+    (vamp_module, _planner_func, _plan_settings, _simp_settings) = vamp.configure_robot_and_planner_with_kwargs("panda", planner, **kwargs)
 
     robot_dir = Path(__file__).parents[1] / "resources" / "panda"
     server, robot = setup_viser_with_robot(robot_dir, "panda_spherized.urdf")
-    robot.update_cfg(a)
+    robot.update_cfg(np.asarray(a, dtype=np.float64))
 
-    r_min, r_max = vamp_module.min_max_radii()
+    r_min, _r_max = vamp_module.min_max_radii()
 
     filtered_pc_list, elapsed_ns = vamp.filter_pointcloud(
         point_cloud,

@@ -1,4 +1,4 @@
-from typing import Sequence, Union
+from typing import Any, List, Sequence
 
 import numpy as np
 import viser
@@ -24,7 +24,7 @@ def setup_viser_with_robot(robot_dir, robot_urdf_name):
 def add_point_cloud(
     server: viser.ViserServer,
     point_cloud: np.ndarray,
-    colors: Union[Sequence[int], Sequence[Sequence[int]]] = [],
+    colors: Any = [],
     point_size: float = 0.01,
     prefix: str = "my_point_cloud",
 ):
@@ -39,16 +39,16 @@ def add_point_cloud(
 
 def add_spheres(
     server: viser.ViserServer,
-    sphere_positions: Sequence,
-    sphere_radii: Sequence,
-    colors: Union[Sequence[int], Sequence[Sequence[int]]] = [],
+    sphere_positions: Sequence[Sequence[float]],
+    sphere_radii: Sequence[float],
+    colors: Any = [],
     prefix: str = "my_sphere",
 ):
     """
     Add spheres to the env/
     Sphere positions are (N,3) and sphere radii are (N)
     """
-    sphere_handles = [None] * len(sphere_positions)
+    sphere_handles: List[Any] = [None] * len(sphere_positions)
     if len(colors) == 0:
         colors = [[255, 0, 0]] * len(sphere_positions)
     elif len(colors) == 1:
@@ -59,13 +59,13 @@ def add_spheres(
         sphere_handles[i] = server.scene.add_icosphere(
             name=f"{prefix}_{i}",
             radius=sphere_rad,
-            position=tuple(sphere_pos[:3]),
+            position=(float(sphere_pos[0]), float(sphere_pos[1]), float(sphere_pos[2])),
             color=tuple(colors[i]),
         )
     return sphere_handles
 
 
-def add_trajectory(server, waypoints, robot, attachment_handles, attachment_positions):
+def add_trajectory(server: Any, waypoints: Any, robot: Any, attachment_handles: Any, attachment_positions: Any):
     """
     Adds a slider to step through waypoints of a trajectory also allows for auto step through
     using play/pause button

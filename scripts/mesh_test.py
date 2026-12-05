@@ -1,4 +1,5 @@
 from pathlib import Path
+from typing import Optional
 
 from fire import Fire
 
@@ -12,7 +13,7 @@ b = [1.0, 1.0, 0.0, -0.8, 0, 2.5, 0.785]
 
 
 def main(
-    mesh_file: str = None,
+    mesh_file: Optional[str] = None,
     position: tuple = (0.5, 0.0, 0.0),
     scale: float = 0.01,
     decompose: bool = False,
@@ -59,7 +60,7 @@ def main(
                 simple = vamp_module.simplify(result.path, e, simp_settings, sampler)
                 results.append(vamp.results_to_dict(result, simple))
 
-        df = pd.DataFrame.from_dict(results)
+        df = pd.DataFrame(results)
 
         # Convert to microseconds
         df["planning_time"] = df["planning_time"].dt.microseconds

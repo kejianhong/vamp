@@ -1,5 +1,6 @@
 import pickle
 from pathlib import Path
+from typing import Any
 
 from fire import Fire
 
@@ -80,6 +81,9 @@ CAPT Construction Time: {build_time * 1e-6:5.3f}ms
     start = problem_data["start"]
     goals = problem_data["goals"]
     valid = problem_data["valid"]
+    result: Any = None
+    plan: Any = None
+    filtered_pc: Any = None
 
     sampler = getattr(vamp_module, sampler_name)()
     sampler.skip(skip_rng_iterations)
@@ -113,7 +117,7 @@ Simplified: {stats["simplified_path_cost"]:5.3f}"""
         plan = simplify.path
         plan.interpolate_to_resolution(vamp_module.resolution())
 
-    if valid and not solved:
+    if valid and not solved and result is not None:
         print("Failed to solve problem! Displaying start and goals.")
         print(start)
         for goal in goals:
@@ -137,7 +141,7 @@ n Graph States: {result.size}
     sim = vpb.PyBulletSimulator(str(robot_dir / f"{robot}_spherized.urdf"), vamp_module.joint_names(), True)
     sim.add_environment_from_problem_dict(problem_data, display_object_names)
 
-    if pointcloud:
+    if pointcloud and filtered_pc is not None:
         sim.draw_pointcloud(filtered_pc)
 
     if not valid:
@@ -161,6 +165,7 @@ n Graph States: {result.size}
 
                 break
 
+    assert plan is not None
     sim.animate(plan)
 
 

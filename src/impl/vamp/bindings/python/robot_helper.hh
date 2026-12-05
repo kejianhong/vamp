@@ -433,7 +433,10 @@ namespace vamp::binding
                 [](PHS *t, const NDArray &a, const NDArray &b) { new (t) PHS(NA::to(a), NA::to(b)); },
                 "Construct from two loci.")
             .def("set_transverse_diameter", &PHS::set_transverse_diameter)
-            .def("transform", &PHS::transform);
+            .def(
+                "transform",
+                [](const PHS &phs, const NDArray &x) -> NDArray { return NA::from(phs.transform(NA::to(x))); },
+                "Transform a configuration with the prolate hyperspheroid.");
 
         submodule.def(
             "halton",
@@ -556,8 +559,19 @@ namespace vamp::binding
                 [](const typename HPN::Roadmap &r, std::size_t i) -> NDArray
                 { return NA::from(r.vertices[i]); },
                 "Get the i-th vertex.")
-            .def_ro(
-                "vertices", &HPN::Roadmap::vertices, "List of all vertices (configurations) in the roadmap.")
+            .def_prop_ro(
+                "vertices",
+                [](const typename HPN::Roadmap &r)
+                {
+                    std::vector<NDArray> out;
+                    out.reserve(r.vertices.size());
+                    for (const auto &vertex : r.vertices)
+                    {
+                        out.emplace_back(NA::from(vertex));
+                    }
+                    return out;
+                },
+                "List of all vertices (configurations) in the roadmap.")
             .def_ro("edges", &HPN::Roadmap::edges, "List of all undirected edge pairs, by vertex index.")
             .def_ro("nanoseconds", &HPN::Roadmap::nanoseconds, "Nanoseconds taken to construct roadmap.")
             .def_ro(
