@@ -1,12 +1,14 @@
 from pathlib import Path
-import vamp
+
 from fire import Fire
 
+import vamp
+
 # Starting configuration
-a = [-1., 1., 0., -0.8, 0, 2.5, 0.785]
+a = [-1.0, 1.0, 0.0, -0.8, 0, 2.5, 0.785]
 
 # Goal configuration
-b = [1., 1., 0., -0.8, 0, 2.5, 0.785]
+b = [1.0, 1.0, 0.0, -0.8, 0, 2.5, 0.785]
 
 
 def main(
@@ -22,7 +24,7 @@ def main(
     sampler_name: str = "halton",
     skip_rng_iterations: int = 0,
     **kwargs,
-    ):
+):
 
     if mesh_file is None:
         mesh_path = Path(__file__).parent.parent / "resources" / "objects" / "Stanford_Bunny.stl"
@@ -32,17 +34,9 @@ def main(
     if not mesh_path.exists():
         raise FileNotFoundError(f"Mesh file not found: {mesh_path}")
 
-    polytopes = vamp.mesh_to_polytopes(
-        mesh_path,
-        position = position,
-        scale = scale,
-        convex_decomposition = decompose,
-        name = "mesh",
-        maxConvexHulls = max_convex_hulls
-        )
+    polytopes = vamp.mesh_to_polytopes(mesh_path, position=position, scale=scale, convex_decomposition=decompose, name="mesh", maxConvexHulls=max_convex_hulls)
 
-    (vamp_module, planner_func, plan_settings,
-     simp_settings) = vamp.configure_robot_and_planner_with_kwargs("panda", planner, **kwargs)
+    (vamp_module, planner_func, plan_settings, simp_settings) = vamp.configure_robot_and_planner_with_kwargs("panda", planner, **kwargs)
 
     sampler = getattr(vamp_module, sampler_name)()
     sampler.skip(skip_rng_iterations)
@@ -72,21 +66,15 @@ def main(
         df["simplification_time"] = df["simplification_time"].dt.microseconds
 
         # Get summary statistics
-        stats = df[[
-            "planning_time",
-            "simplification_time",
-            "initial_path_cost",
-            "simplified_path_cost",
-            "planning_iterations"
-            ]].describe()
+        stats = df[["planning_time", "simplification_time", "initial_path_cost", "simplified_path_cost", "planning_iterations"]].describe()
 
         print(stats)
 
     if visualize:
         from vamp import pybullet_interface as vpb
 
-        robot_dir = Path(__file__).parent.parent / 'resources' / 'panda'
-        sim = vpb.PyBulletSimulator(str(robot_dir / f"panda_spherized.urdf"), vamp_module.joint_names(), True)
+        robot_dir = Path(__file__).parent.parent / "resources" / "panda"
+        sim = vpb.PyBulletSimulator(str(robot_dir / "panda_spherized.urdf"), vamp_module.joint_names(), True)
 
         e = create_environment()
         for polytope in polytopes:

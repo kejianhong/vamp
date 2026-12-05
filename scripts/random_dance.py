@@ -1,6 +1,4 @@
-import pickle
 from pathlib import Path
-import numpy as np
 
 from fire import Fire
 
@@ -16,17 +14,17 @@ def sample_valid(vamp_module, rng):
 
 
 def main(
-    robot: str = "panda",          # Robot to plan for
-    planner: str = "rrtc",         # Planner name to use
+    robot: str = "panda",  # Robot to plan for
+    planner: str = "rrtc",  # Planner name to use
     sampler_name: str = "halton",  # Sampler to use.
     skip_rng_iterations: int = 0,  # Skip a number of RNG iterations
     **kwargs,
-    ):
+):
 
     if robot not in vamp.robots:
         raise RuntimeError(f"Robot {robot} does not exist in VAMP!")
 
-    robot_dir = Path(__file__).parent.parent / 'resources' / robot
+    robot_dir = Path(__file__).parent.parent / "resources" / robot
 
     print(str(robot_dir / f"{robot}_spherized.urdf"))
 
@@ -34,7 +32,7 @@ def main(
         robot,
         planner,
         **kwargs,
-        )
+    )
 
     sampler = getattr(vamp_module, sampler_name)()
     sampler.skip(skip_rng_iterations)
@@ -55,17 +53,17 @@ def main(
             stats = vamp.results_to_dict(result, simplify)
             print(
                 f"""
-Planning Time: {stats['planning_time'].microseconds:8d}μs
-Simplify Time: {stats['simplification_time'].microseconds:8d}μs
-   Total Time: {stats['total_time'].microseconds:8d}μs
+Planning Time: {stats["planning_time"].microseconds:8d}μs
+Simplify Time: {stats["simplification_time"].microseconds:8d}μs
+   Total Time: {stats["total_time"].microseconds:8d}μs
 
-Planning Iters: {stats['planning_iterations']}
-n Graph States: {stats['planning_graph_size']}
+Planning Iters: {stats["planning_iterations"]}
+n Graph States: {stats["planning_graph_size"]}
 
 Path Length:
-   Initial: {stats['initial_path_cost']:5.3f}
-Simplified: {stats['simplified_path_cost']:5.3f}"""
-                )
+   Initial: {stats["initial_path_cost"]:5.3f}
+Simplified: {stats["simplified_path_cost"]:5.3f}"""
+            )
 
             plan = simplify.path
             plan.interpolate_to_resolution(vamp_module.resolution())
@@ -79,5 +77,4 @@ Simplified: {stats['simplified_path_cost']:5.3f}"""
 
 
 if __name__ == "__main__":
-
     Fire(main)

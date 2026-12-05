@@ -1,4 +1,5 @@
 from pathlib import Path
+
 from fire import Fire
 
 import vamp
@@ -15,16 +16,16 @@ def main(
     radius: float = 0.1,
     iterations: int = 10000,
     sampler_name: str = "halton",
-    ):
+):
 
     env = vamp.Environment()
 
     maze = Path(__file__).parent.parent / "resources" / "heightfields" / "maze.png"
     hf = vamp.png_to_heightfield(
         maze,
-        (0., 0., 0.),
-        (1. / 256 * (2. * x), 1. / 256 * (2. * y), 1. / z),
-        )
+        (0.0, 0.0, 0.0),
+        (1.0 / 256 * (2.0 * x), 1.0 / 256 * (2.0 * y), 1.0 / z),
+    )
     env.add_heightfield(hf)
 
     vamp.sphere.set_lows([-x, -y, 0])
@@ -41,13 +42,12 @@ def main(
 
     if visualize:
         from vamp import pybullet_interface as vpb
+
         pb = vpb.PyBulletSimulator("", [], True)
 
         pb.draw_roadmap(vamp.sphere.fk, roadmap)
 
-        pb.add_height_map(
-            maze, maze, scale = [1. / 256 * (2 * x), 1. / 256 * (2 * y), z], center = [0., 0., z / 2]
-            )
+        pb.add_height_map(maze, maze, scale=[1.0 / 256 * (2 * x), 1.0 / 256 * (2 * y), z], center=[0.0, 0.0, z / 2])
 
         pb.set_camera([x + 1, y + 1, z + 1], [0, 0, 0])
 

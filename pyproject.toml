@@ -37,3 +37,11 @@ cmake.build-type = "Release"
 VAMP_LTO = "OFF"
 VAMP_ROBOT_MODULES="sphere;ur5;panda;fetch;baxter"
 VAMP_ROBOT_STRUCTS="Sphere;UR5;Panda;Fetch;Baxter"
+
+[tool.ruff]
+line-length = 65535
+
+[tool.ruff.format]
+quote-style = "double"
+skip-magic-trailing-comma = false
+line-ending = "auto"

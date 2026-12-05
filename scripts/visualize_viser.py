@@ -1,11 +1,10 @@
-import numpy as np
-from viser import transforms as tf
-import os
-from viser_utils import setup_viser_with_robot, add_spheres, add_trajectory
 from pathlib import Path
 
-import vamp
+import numpy as np
 from fire import Fire
+from viser_utils import add_spheres, add_trajectory, setup_viser_with_robot
+
+import vamp
 
 # Starting configuration
 a = [0.0, -0.785, 0.0, -2.356, 0.0, 1.571, 0.785]
@@ -29,7 +28,7 @@ problem = [
     [-0.35, -0.35, 0.8],
     [0, -0.55, 0.8],
     [0.35, -0.35, 0.8],
-    ]
+]
 
 
 def main(
@@ -38,10 +37,9 @@ def main(
     attachment_offset: float = 0.02,
     planner: str = "rrtc",
     **kwargs,
-    ):
+):
 
-    (vamp_module, planner_func, plan_settings,
-     simp_settings) = (vamp.configure_robot_and_planner_with_kwargs("panda", planner, **kwargs))
+    (vamp_module, planner_func, plan_settings, simp_settings) = vamp.configure_robot_and_planner_with_kwargs("panda", planner, **kwargs)
 
     # Create an attachment offset on the Z-axis from the end-effector frame
     tf = np.identity(4)
@@ -59,16 +57,12 @@ def main(
     for sphere in problem:
         e.add_sphere(vamp.Sphere(sphere, obstacle_radius))
 
-    _problem_sphere_handles = add_spheres(
-        server, np.array(problem), np.array([obstacle_radius] * len(problem))
-        )
+    _problem_sphere_handles = add_spheres(server, np.array(problem), np.array([obstacle_radius] * len(problem)))
 
     # Add the attchment to the VAMP environment
     e.attach(attachment)
     # Add attachment sphere to visualization
-    attachment_sph = add_spheres(
-        server, np.zeros((1, 3)), np.array([attachment_radius]), colors = [[0, 255, 0]]
-        )
+    attachment_sph = add_spheres(server, np.zeros((1, 3)), np.array([attachment_radius]), colors=[[0, 255, 0]])
 
     # Update attachment sphere positions corresponding to the waypoints.
     # this could also be made into a callable that can be called during trajectory viz
