@@ -1,27 +1,27 @@
-from dataclasses import dataclass
-from pathlib import Path
-
 import sys
 import time
-import numpy as np
-import xmltodict
+from colorsys import hsv_to_rgb
+from dataclasses import dataclass
+from pathlib import Path
 from typing import Any, Dict, List, Optional
 from zlib import crc32
-from colorsys import hsv_to_rgb
 
+import numpy as np
 import pybullet as pb
+import xmltodict
 from pybullet_utils.bullet_client import BulletClient
-from .redirect_stream import RedirectStream
+
 from .disable_rendering import DisableRendering
+from .redirect_stream import RedirectStream
 from .typing import *
 
 
 def string_to_01(b: str) -> float:
-    return float(crc32(b.encode('utf-8')) & 0xffffffff) / 2**32
+    return float(crc32(b.encode("utf-8")) & 0xFFFFFFFF) / 2**32
 
 
 def name_to_color(name: str) -> List[float]:
-    return [*hsv_to_rgb(string_to_01(name), 0.5, 0.9), 1.]
+    return [*hsv_to_rgb(string_to_01(name), 0.5, 0.9), 1.0]
 
 
 def handle_color(name: Optional[str], color: Optional[Union[List[float], str]]) -> List[float]:
@@ -30,7 +30,7 @@ def handle_color(name: Optional[str], color: Optional[Union[List[float], str]]) 
     elif isinstance(color, str):
         return name_to_color(color)
     elif not color:
-        return [0.5, 0.5, 0.5, 1.]
+        return [0.5, 0.5, 0.5, 1.0]
     else:
         return color
 
@@ -42,11 +42,11 @@ class PyBulletSimulator:
     def __init__(self, urdf: str, joints: List[str], visualize: bool = True):
         with RedirectStream(sys.stdout):
             if visualize:
-                self.client = BulletClient(connection_mode = pb.GUI)
+                self.client = BulletClient(connection_mode=pb.GUI)
                 self.client.configureDebugVisualizer(pb.COV_ENABLE_GUI, 0)
                 self.client.configureDebugVisualizer(pb.COV_ENABLE_MOUSE_PICKING, 0)
             else:
-                self.client = BulletClient(connection_mode = pb.DIRECT)
+                self.client = BulletClient(connection_mode=pb.DIRECT)
 
         self.client.setRealTimeSimulation(0)
         self.objects = []
@@ -54,24 +54,11 @@ class PyBulletSimulator:
         if urdf:
             self.urdf = urdf
             with DisableRendering(self.client), RedirectStream(sys.stdout), RedirectStream(sys.stderr):
-                self.skel_id = self.client.loadURDF(
-                    urdf,
-                    basePosition = (0, 0, 0),
-                    baseOrientation = (0, 0, 0, 1),
-                    useFixedBase = True,
-                    flags = pb.URDF_MAINTAIN_LINK_ORDER | pb.URDF_USE_SELF_COLLISION
-                    )
+                self.skel_id = self.client.loadURDF(urdf, basePosition=(0, 0, 0), baseOrientation=(0, 0, 0, 1), useFixedBase=True, flags=pb.URDF_MAINTAIN_LINK_ORDER | pb.URDF_USE_SELF_COLLISION)
 
         if urdf and joints:
-
-            jtu = [
-                [
-                    i.decode() if isinstance(i, bytes) else i
-                    for i in self.client.getJointInfo(self.skel_id, j)
-                    ]
-                for j in range(self.client.getNumJoints(self.skel_id))
-                ]
-            jt = sorted(filter(lambda ji: ji[1] in joints, jtu), key = lambda ji: joints.index(ji[1]))
+            jtu = [[i.decode() if isinstance(i, bytes) else i for i in self.client.getJointInfo(self.skel_id, j)] for j in range(self.client.getNumJoints(self.skel_id))]
+            jt = sorted(filter(lambda ji: ji[1] in joints, jtu), key=lambda ji: joints.index(ji[1]))
 
             self.joints = [ji[0] for ji in jt]
             self.lows = [ji[8] for ji in jt]
@@ -80,21 +67,21 @@ class PyBulletSimulator:
             self.link_map = {ji[12]: ji[0] for ji in jtu}
 
             if urdf:
-                srdffiles = list(Path(urdf).parent.glob('*.srdf'))
+                srdffiles = list(Path(urdf).parent.glob("*.srdf"))
                 if srdffiles:
                     srdffile = srdffiles[0]
-                    with open(srdffile, 'r') as f:
+                    with open(srdffile, "r") as f:
                         srdf = xmltodict.parse(f.read())
 
-                    for disabled in srdf['robot']['disable_collisions']:
-                        link1, link2 = disabled['@link1'], disabled['@link2']
+                    for disabled in srdf["robot"]["disable_collisions"]:
+                        link1, link2 = disabled["@link1"], disabled["@link2"]
                         l1x = self.link_map[link1] if link1 in self.link_map else -1
                         l2x = self.link_map[link2] if link2 in self.link_map else -1
                         self.client.setCollisionFilterPair(0, 0, l1x, l2x, False)
 
     def set_joint_positions(self, positions: List[float]):
         for joint, value in zip(self.joints, positions):
-            self.client.resetJointState(self.skel_id, joint, value, targetVelocity = 0)
+            self.client.resetJointState(self.skel_id, joint, value, targetVelocity=0)
 
     def in_collision(self) -> bool:
         self.client.performCollisionDetection()
@@ -112,12 +99,7 @@ class PyBulletSimulator:
         yaw = math.atan2(dz, dx)
         pitch = math.atan2(math.sqrt(dz * dz + dx * dx), dy) + math.pi
 
-        self.client.resetDebugVisualizerCamera(
-            cameraDistance = distance,
-            cameraYaw = math.degrees(yaw),
-            cameraPitch = math.degrees(pitch),
-            cameraTargetPosition = look_at
-            )
+        self.client.resetDebugVisualizerCamera(cameraDistance=distance, cameraYaw=math.degrees(yaw), cameraPitch=math.degrees(pitch), cameraTargetPosition=look_at)
 
     def add_capsule(
         self,
@@ -127,29 +109,29 @@ class PyBulletSimulator:
         rot_xyzw: XYZWQuaternion,
         name: Optional[str] = None,
         color: Optional[Union[List[float], str]] = None,
-        ):
+    ):
         with DisableRendering(self.client):
             vis_shape_id = self.client.createVisualShape(
                 pb.GEOM_CAPSULE,
-                radius = radius,
-                length = length,
-                rgbaColor = handle_color(name, color),
-                )
-            col_shape_id = self.client.createCollisionShape(pb.GEOM_CAPSULE, radius = radius, height = length)
+                radius=radius,
+                length=length,
+                rgbaColor=handle_color(name, color),
+            )
+            col_shape_id = self.client.createCollisionShape(pb.GEOM_CAPSULE, radius=radius, height=length)
 
             multibody_id = self.client.createMultiBody(
-                baseVisualShapeIndex = vis_shape_id,
-                baseCollisionShapeIndex = col_shape_id,
-                basePosition = position,
-                baseOrientation = rot_xyzw,
-                )
+                baseVisualShapeIndex=vis_shape_id,
+                baseCollisionShapeIndex=col_shape_id,
+                basePosition=position,
+                baseOrientation=rot_xyzw,
+            )
 
             if name:
                 self.client.addUserDebugText(
-                    text = name,
-                    textPosition = position,
-                    textColorRGB = [0., 0., 0.],
-                    )
+                    text=name,
+                    textPosition=position,
+                    textColorRGB=[0.0, 0.0, 0.0],
+                )
 
                 return multibody_id
 
@@ -161,31 +143,29 @@ class PyBulletSimulator:
         rot_xyzw: XYZWQuaternion,
         name: Optional[str] = None,
         color: Optional[Union[List[float], str]] = None,
-        ):
+    ):
         with DisableRendering(self.client):
             vis_shape_id = self.client.createVisualShape(
                 pb.GEOM_CYLINDER,
-                radius = radius,
-                length = length,
-                rgbaColor = handle_color(name, color),
-                )
-            col_shape_id = self.client.createCollisionShape(
-                pb.GEOM_CYLINDER, radius = radius, height = length
-                )
+                radius=radius,
+                length=length,
+                rgbaColor=handle_color(name, color),
+            )
+            col_shape_id = self.client.createCollisionShape(pb.GEOM_CYLINDER, radius=radius, height=length)
 
             multibody_id = self.client.createMultiBody(
-                baseVisualShapeIndex = vis_shape_id,
-                baseCollisionShapeIndex = col_shape_id,
-                basePosition = position,
-                baseOrientation = rot_xyzw,
-                )
+                baseVisualShapeIndex=vis_shape_id,
+                baseCollisionShapeIndex=col_shape_id,
+                basePosition=position,
+                baseOrientation=rot_xyzw,
+            )
 
             if name:
                 self.client.addUserDebugText(
-                    text = name,
-                    textPosition = position,
-                    textColorRGB = [0., 0., 0.],
-                    )
+                    text=name,
+                    textPosition=position,
+                    textColorRGB=[0.0, 0.0, 0.0],
+                )
 
                 return multibody_id
 
@@ -196,29 +176,29 @@ class PyBulletSimulator:
         rot_xyzw: XYZWQuaternion,
         name: Optional[str] = None,
         color: Optional[Union[List[float], str]] = None,
-        ):
+    ):
 
         with DisableRendering(self.client):
             vis_shape_id = self.client.createVisualShape(
                 pb.GEOM_BOX,
-                halfExtents = half_extents,
-                rgbaColor = handle_color(name, color),
-                )
-            col_shape_id = self.client.createCollisionShape(pb.GEOM_BOX, halfExtents = half_extents)
+                halfExtents=half_extents,
+                rgbaColor=handle_color(name, color),
+            )
+            col_shape_id = self.client.createCollisionShape(pb.GEOM_BOX, halfExtents=half_extents)
 
             multibody_id = self.client.createMultiBody(
-                baseVisualShapeIndex = vis_shape_id,
-                baseCollisionShapeIndex = col_shape_id,
-                basePosition = position,
-                baseOrientation = rot_xyzw,
-                )
+                baseVisualShapeIndex=vis_shape_id,
+                baseCollisionShapeIndex=col_shape_id,
+                basePosition=position,
+                baseOrientation=rot_xyzw,
+            )
 
             if name:
                 self.client.addUserDebugText(
-                    text = name,
-                    textPosition = position,
-                    textColorRGB = [0., 0., 0.],
-                    )
+                    text=name,
+                    textPosition=position,
+                    textColorRGB=[0.0, 0.0, 0.0],
+                )
 
                 return multibody_id
 
@@ -228,84 +208,74 @@ class PyBulletSimulator:
         position: Position,
         name: Optional[str] = None,
         color: Optional[Union[List[float], str]] = None,
-        ):
+    ):
 
         with DisableRendering(self.client):
             vis_shape_id = self.client.createVisualShape(
                 pb.GEOM_SPHERE,
-                radius = radius,
-                rgbaColor = handle_color(name, color),
-                )
-            col_shape_id = self.client.createCollisionShape(pb.GEOM_SPHERE, radius = radius)
+                radius=radius,
+                rgbaColor=handle_color(name, color),
+            )
+            col_shape_id = self.client.createCollisionShape(pb.GEOM_SPHERE, radius=radius)
 
             multibody_id = self.client.createMultiBody(
-                baseVisualShapeIndex = vis_shape_id,
-                baseCollisionShapeIndex = col_shape_id,
-                basePosition = position,
-                )
+                baseVisualShapeIndex=vis_shape_id,
+                baseCollisionShapeIndex=col_shape_id,
+                basePosition=position,
+            )
 
             if name:
                 self.client.addUserDebugText(
-                    text = name,
-                    textPosition = position,
-                    textColorRGB = [0., 0., 0.],
-                    )
+                    text=name,
+                    textPosition=position,
+                    textColorRGB=[0.0, 0.0, 0.0],
+                )
 
             return multibody_id
 
-    def update_object_position(
-            self, multibody_id: int, position: Position, rot_xywz: XYZWQuaternion = [0, 0, 0, 1]
-        ):
+    def update_object_position(self, multibody_id: int, position: Position, rot_xywz: XYZWQuaternion = [0, 0, 0, 1]):
         self.client.resetBasePositionAndOrientation(multibody_id, position, rot_xywz)
 
-    def add_height_map(
-            self,
-            height_file: Path,
-            texture_file: Optional[Path] = None,
-            scale: Vector3 = [1, 1, 1],
-            center: Position = [0., 0., 0.]
-        ):
+    def add_height_map(self, height_file: Path, texture_file: Optional[Path] = None, scale: Vector3 = [1, 1, 1], center: Position = [0.0, 0.0, 0.0]):
         with DisableRendering(self.client), RedirectStream(sys.stdout), RedirectStream(sys.stderr):
-            shape_id = self.client.createCollisionShape(
-                shapeType = pb.GEOM_HEIGHTFIELD, meshScale = scale, fileName = str(height_file)
-                )
+            shape_id = self.client.createCollisionShape(shapeType=pb.GEOM_HEIGHTFIELD, meshScale=scale, fileName=str(height_file))
 
-            terrain = self.client.createMultiBody(baseCollisionShapeIndex = shape_id, basePosition = center)
+            terrain = self.client.createMultiBody(baseCollisionShapeIndex=shape_id, basePosition=center)
 
             if texture_file:
                 texture_id = self.client.loadTexture(str(texture_file))
-                self.client.changeVisualShape(terrain, -1, textureUniqueId = texture_id)
+                self.client.changeVisualShape(terrain, -1, textureUniqueId=texture_id)
 
-            self.client.changeVisualShape(terrain, -1, rgbaColor = [1, 1, 1, 1])
+            self.client.changeVisualShape(terrain, -1, rgbaColor=[1, 1, 1, 1])
 
     def add_environment_from_problem_dict(self, problem: Dict[str, Any], add_names: bool = True):
         with DisableRendering(self.client), RedirectStream(sys.stdout), RedirectStream(sys.stderr):
-            for obj in problem['sphere']:
+            for obj in problem["sphere"]:
                 self.add_sphere(
-                    obj['radius'],
-                    obj['position'],
-                    obj['name'] if add_names and 'name' in obj else None,
-                    obj['name'],
-                    )
+                    obj["radius"],
+                    obj["position"],
+                    obj["name"] if add_names and "name" in obj else None,
+                    obj["name"],
+                )
 
-            for obj in problem['cylinder']:
+            for obj in problem["cylinder"]:
                 self.add_capsule(
-                    obj['radius'],
-                    obj['length'],
-                    obj['position'],
-                    obj['orientation_quat_xyzw'],
-                    obj['name'] if add_names and 'name' in obj else None,
-                    obj['name'],
-                    )
+                    obj["radius"],
+                    obj["length"],
+                    obj["position"],
+                    obj["orientation_quat_xyzw"],
+                    obj["name"] if add_names and "name" in obj else None,
+                    obj["name"],
+                )
 
-            for obj in problem['box']:
+            for obj in problem["box"]:
                 self.add_cuboid(
-                    obj['half_extents'],
-                    obj['position'],
-                    obj['orientation_quat_xyzw'],
-                    obj['name'] if add_names and 'name' in obj else None,
-                    obj['name'],
-                    )
+                    obj["half_extents"],
+                    obj["position"],
+                    obj["orientation_quat_xyzw"],
+                    obj["name"] if add_names and "name" in obj else None,
+                    obj["name"],
+                )
 
     def draw_roadmap(self, fk_function, roadmap):
         with DisableRendering(self.client), RedirectStream(sys.stdout), RedirectStream(sys.stderr):
@@ -315,11 +285,11 @@ class PyBulletSimulator:
                     b = fk_function(roadmap[edge])[-1]
                     self.client.addUserDebugLine([a.x, a.y, a.z], [b.x, b.y, b.z])
 
-    def draw_pointcloud(self, pc, lifetime: float = 0., pointsize: int = 3):
-        maxes = np.max(pc, axis = 0)
+    def draw_pointcloud(self, pc, lifetime: float = 0.0, pointsize: int = 3):
+        maxes = np.max(pc, axis=0)
         colors = 0.8 * (pc / maxes)
         with DisableRendering(self.client), RedirectStream(sys.stdout), RedirectStream(sys.stderr):
-            self.client.addUserDebugPoints(pc, colors, pointSize = pointsize, lifeTime = lifetime)
+            self.client.addUserDebugPoints(pc, colors, pointSize=pointsize, lifeTime=lifetime)
 
     def clear_pointcloud(self):
         with DisableRendering(self.client), RedirectStream(sys.stdout), RedirectStream(sys.stderr):
@@ -352,7 +322,7 @@ class PyBulletSimulator:
 
             time.sleep(0.016)
 
-    def animate(self, plan, callback = None):
+    def animate(self, plan, callback=None):
         if not len(plan):
             print("""Path has no states!
             """)
@@ -363,12 +333,12 @@ class PyBulletSimulator:
         moved = True
         left = self.client.B3G_LEFT_ARROW
         right = self.client.B3G_RIGHT_ARROW
-        space_code = ord(' ')
+        space_code = ord(" ")
 
         print(
             """Press `space` to start/stop animation.
 Use left/right arrow keys to move through individual states."""
-            )
+        )
 
         while True:
             c = plan[plan_idx]

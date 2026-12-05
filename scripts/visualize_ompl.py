@@ -2,6 +2,7 @@ import pickle
 from pathlib import Path
 
 from fire import Fire
+
 import vamp
 from vamp import pybullet_interface as vpb
 
@@ -17,14 +18,7 @@ except ImportError:
     raise RuntimeError("pandas is not installed!")
 
 
-def solve(
-        start,
-        goals,
-        simulator: vpb.PyBulletSimulator,
-        planning_time: float = 30.,
-        planner: str = "RRTConnect",
-        **kwargs
-    ):
+def solve(start, goals, simulator: vpb.PyBulletSimulator, planning_time: float = 30.0, planner: str = "RRTConnect", **kwargs):
     space = ob.RealVectorStateSpace()
     for l, h in zip(simulator.lows, simulator.highs):
         space.addDimension(l, h)
@@ -88,39 +82,37 @@ def main(
     dataset: str = "problems.pkl",
     problem: str = "",
     index: int = 1,
-    ):
+):
 
     if robot not in vamp.robots:
         raise RuntimeError(f"Robot {robot} does not exist in VAMP!")
 
-    robot_dir = Path(__file__).parent.parent / 'resources' / robot
-    with open(robot_dir / dataset, 'rb') as f:
+    robot_dir = Path(__file__).parent.parent / "resources" / robot
+    with open(robot_dir / dataset, "rb") as f:
         data = pickle.load(f)
 
     if not problem:
-        problem = list(data['problems'].keys())[0]
+        problem = list(data["problems"].keys())[0]
 
-    if problem not in data['problems']:
+    if problem not in data["problems"]:
         raise RuntimeError(
             f"""No problem with name {problem}!
-Existing problems: {list(data['problems'].keys())}"""
-            )
+Existing problems: {list(data["problems"].keys())}"""
+        )
 
-    problems = data['problems'][problem]
+    problems = data["problems"][problem]
     try:
-        problem_data = next(problem for problem in problems if problem['index'] == index)
+        problem_data = next(problem for problem in problems if problem["index"] == index)
     except:
         raise RuntimeError(f"No problem in {problem} with index {index}!")
 
-    start = problem_data['start']
-    goals = problem_data['goals']
+    start = problem_data["start"]
+    goals = problem_data["goals"]
 
-    sim = vpb.PyBulletSimulator(
-        str(robot_dir / f"{robot}_spherized.urdf"), getattr(vamp, robot).joint_names(), True
-        )
+    sim = vpb.PyBulletSimulator(str(robot_dir / f"{robot}_spherized.urdf"), getattr(vamp, robot).joint_names(), True)
     sim.add_environment_from_problem_dict(problem_data, False)
 
-    path = solve(start, goals, sim, planner = "RRTConnect", setRange = vamp.ROBOT_RRT_RANGES[robot])
+    path = solve(start, goals, sim, planner="RRTConnect", setRange=vamp.ROBOT_RRT_RANGES[robot])
     if not path:
         print("Failed to find path, visualizing start/goals!")
         path = [start] + goals

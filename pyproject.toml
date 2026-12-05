@@ -40,3 +40,11 @@ VAMP_LTO = "OFF"
 #   pip install . -C cmake.define.VAMP_ROBOTS=all
 # Known names: sphere, ur5, panda, bimanual_panda, fetch, baxter, digit, r2c6, bimanual_iiwa, g1_unitree.
 VAMP_ROBOTS = "ur5;panda;fetch;baxter"
+
+[tool.ruff]
+line-length = 65535
+
+[tool.ruff.format]
+quote-style = "double"
+skip-magic-trailing-comma = false
+line-ending = "auto"

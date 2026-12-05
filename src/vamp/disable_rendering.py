@@ -4,8 +4,8 @@ import pybullet as pb
 from pybullet_utils.bullet_client import BulletClient
 
 
-@dataclass(frozen = True)
-class DisableRendering():
+@dataclass(frozen=True)
+class DisableRendering:
     sim: BulletClient
 
     def __enter__(self):

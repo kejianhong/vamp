@@ -1,38 +1,38 @@
 import time
-from tqdm import tqdm
+from typing import List, Union
+
 import numpy as np
 import pandas as pd
-from typing import Union, List
-
 from fire import Fire
+from tqdm import tqdm
+
 import vamp
 from vamp import mbm
 from vamp import pointcloud as vpc
 
 
 def main(
-    robot: str = "panda",                  # Robot to plan for
-    planner: str = "rrtc",                 # Planner name to use
-    dataset: str = "problems.pkl",         # Pickled dataset to use
-    problem: Union[str, List[str]] = [],   # Problem name or list of problems to evaluate
-    trials: int = 1,                       # Number of trials to evaluate each instance
-    sampler: str = "halton",               # Sampler to use.
-    skip_rng_iterations: int = 0,          # Skip a number of RNG iterations
-    print_failures: bool = False,          # Print out failures and invalid problems
-    pointcloud: bool = False,              # Use pointcloud rather than primitive geometry
-    samples_per_object: int = 10000,       # If pointcloud, samples per object to use
-    filter_radius: float = 0.02,           # Filter radius for pointcloud filtering
-    filter_cull: bool = True,              # Cull pointcloud around robot by maximum distance
+    robot: str = "panda",  # Robot to plan for
+    planner: str = "rrtc",  # Planner name to use
+    dataset: str = "problems.pkl",  # Pickled dataset to use
+    problem: Union[str, List[str]] = [],  # Problem name or list of problems to evaluate
+    trials: int = 1,  # Number of trials to evaluate each instance
+    sampler: str = "halton",  # Sampler to use.
+    skip_rng_iterations: int = 0,  # Skip a number of RNG iterations
+    print_failures: bool = False,  # Print out failures and invalid problems
+    pointcloud: bool = False,  # Use pointcloud rather than primitive geometry
+    samples_per_object: int = 10000,  # If pointcloud, samples per object to use
+    filter_radius: float = 0.02,  # Filter radius for pointcloud filtering
+    filter_cull: bool = True,  # Cull pointcloud around robot by maximum distance
     **kwargs,
-    ):
+):
 
     if robot not in vamp.robots:
         raise RuntimeError(f"Robot {robot} does not exist in VAMP!")
 
     problems, problem = mbm.load_problems(robot, dataset, problem)
 
-    (vamp_module, planner_func, plan_settings,
-     simp_settings) = vamp.configure_robot_and_planner_with_kwargs(robot, planner, **kwargs)
+    (vamp_module, planner_func, plan_settings, simp_settings) = vamp.configure_robot_and_planner_with_kwargs(robot, planner, **kwargs)
 
     sampler = getattr(vamp_module, sampler)()
 
@@ -52,7 +52,7 @@ def main(
         for i, data in tqdm(enumerate(pset)):
             total_problems += 1
 
-            if not data['valid']:
+            if not data["valid"]:
                 invalids.append(i)
                 continue
 
@@ -68,19 +68,14 @@ def main(
                     samples_per_object,
                     filter_radius,
                     filter_cull,
-                    )
+                )
 
-                pointcloud_results = {
-                    'original_pointcloud_size': len(original_pc),
-                    'filtered_pointcloud_size': len(filtered_pc),
-                    'filter_time': pd.Timedelta(nanoseconds = filter_time),
-                    'build_time': pd.Timedelta(nanoseconds = build_time)
-                    }
+                pointcloud_results = {"original_pointcloud_size": len(original_pc), "filtered_pointcloud_size": len(filtered_pc), "filter_time": pd.Timedelta(nanoseconds=filter_time), "build_time": pd.Timedelta(nanoseconds=build_time)}
             else:
                 env = vamp.problem_dict_to_vamp(data)
 
-            start = np.asarray(data['start'], dtype = np.float32)
-            goals = [np.asarray(goal, dtype = np.float32) for goal in data['goals']]
+            start = np.asarray(data["start"], dtype=np.float32)
+            goals = [np.asarray(goal, dtype=np.float32) for goal in data["goals"]]
 
             sampler.reset()
             sampler.skip(skip_rng_iterations)
@@ -130,34 +125,35 @@ def main(
     df["total_time"] = df["total_time"].dt.microseconds
 
     mbm.print_stats_table(
-        df, {
-            'planning_time': 'Planning Time (μs)',
-            'simplification_time': 'Simplification Time (μs)',
-            'total_time': 'Total Time (μs)',
-            'planning_iterations': 'Planning Iters.',
-            'avg_time_per_iteration': 'Time per Iter. (μs)',
-            }
-        )
+        df,
+        {
+            "planning_time": "Planning Time (μs)",
+            "simplification_time": "Simplification Time (μs)",
+            "total_time": "Total Time (μs)",
+            "planning_iterations": "Planning Iters.",
+            "avg_time_per_iteration": "Time per Iter. (μs)",
+        },
+    )
 
     mbm.print_stats_table(
-        df, {
-            'initial_path_cost': ' Initial Cost (L2)',
-            'simplified_path_cost': '    Simplified Cost (L2)',
-            }
-        )
+        df,
+        {
+            "initial_path_cost": " Initial Cost (L2)",
+            "simplified_path_cost": "    Simplified Cost (L2)",
+        },
+    )
 
     if pointcloud:
         mbm.print_stats_table(
-            df, {
-                'filter_time': '  Filter Time (ms)',
-                'build_time': '    CAPT Build Time (ms)',
-                'total_build_and_plan_time': 'Total Time (ms)',
-                }
-            )
-
-    print(
-        f"Solved / Valid / Total # Problems: {valid_problems - failed_problems} / {valid_problems} / {total_problems}"
+            df,
+            {
+                "filter_time": "  Filter Time (ms)",
+                "build_time": "    CAPT Build Time (ms)",
+                "total_build_and_plan_time": "Total Time (ms)",
+            },
         )
+
+    print(f"Solved / Valid / Total # Problems: {valid_problems - failed_problems} / {valid_problems} / {total_problems}")
     print(f"Completed all problems in {df['total_time'].sum() / 1000:.3f} milliseconds")
     print(f"Total time including Python overhead: {(tock - tick) * 1000:.3f} milliseconds")
 

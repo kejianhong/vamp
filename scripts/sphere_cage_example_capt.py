@@ -1,18 +1,11 @@
-import numpy as np
-from viser import transforms as tf
-import os
-from viser_utils import (
-    setup_viser_with_robot,
-    add_point_cloud,
-    add_spheres,
-    add_trajectory,
-    )
 from pathlib import Path
+
+import numpy as np
+from fire import Fire
+from viser_utils import add_point_cloud, add_trajectory, setup_viser_with_robot
 
 import vamp
 import vamp.pointcloud
-
-from fire import Fire
 
 # Starting configuration
 a = np.array([0.0, -0.785, 0.0, -2.356, 0.0, 1.571, 0.785], dtype=np.float32)
@@ -36,7 +29,7 @@ problem = [
     [-0.35, -0.35, 0.8],
     [0, -0.55, 0.8],
     [0.35, -0.35, 0.8],
-    ]
+]
 
 
 def main(
@@ -46,18 +39,12 @@ def main(
     attachment_offset: float = 0.02,
     planner: str = "rrtc",
     **kwargs,
-    ):
+):
 
-    point_cloud = np.vstack(
-        [
-            vamp.pointcloud.sphere_sample_surface(center, obstacle_radius, points_per_sphere, 0.0)
-            for center in problem
-            ]
-        ).astype(np.float32)
+    point_cloud = np.vstack([vamp.pointcloud.sphere_sample_surface(center, obstacle_radius, points_per_sphere, 0.0) for center in problem]).astype(np.float32)
     point_cloud_colors = np.random.randint(100, 200, (point_cloud.shape[0], 3))
 
-    (vamp_module, planner_func, plan_settings,
-     simp_settings) = (vamp.configure_robot_and_planner_with_kwargs("panda", planner, **kwargs))
+    (vamp_module, planner_func, plan_settings, simp_settings) = vamp.configure_robot_and_planner_with_kwargs("panda", planner, **kwargs)
 
     robot_dir = Path(__file__).parents[1] / "resources" / "panda"
     server, robot = setup_viser_with_robot(robot_dir, "panda_spherized.urdf")

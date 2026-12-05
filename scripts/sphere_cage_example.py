@@ -1,16 +1,18 @@
-import numpy as np
-from pathlib import Path
-import pandas as pd
-import random
 import copy
-import vamp
+import random
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
 from fire import Fire
 
+import vamp
+
 # Starting configuration
-a = [0., -0.785, 0., -2.356, 0., 1.571, 0.785]
+a = [0.0, -0.785, 0.0, -2.356, 0.0, 1.571, 0.785]
 
 # Goal configuration
-b = [2.35, 1., 0., -0.8, 0, 2.5, 0.785]
+b = [2.35, 1.0, 0.0, -0.8, 0, 2.5, 0.785]
 
 # Problem specification: a list of sphere centers
 problem = [
@@ -28,7 +30,7 @@ problem = [
     [-0.35, -0.35, 0.8],
     [0, -0.55, 0.8],
     [0.35, -0.35, 0.8],
-    ]
+]
 
 
 def main(
@@ -41,10 +43,9 @@ def main(
     sampler_name: str = "halton",  # Sampler to use.
     skip_rng_iterations: int = 0,  # Skip a number of RNG iterations
     **kwargs,
-    ):
+):
 
-    (vamp_module, planner_func, plan_settings,
-     simp_settings) = vamp.configure_robot_and_planner_with_kwargs("panda", planner, **kwargs)
+    (vamp_module, planner_func, plan_settings, simp_settings) = vamp.configure_robot_and_planner_with_kwargs("panda", planner, **kwargs)
 
     sampler = getattr(vamp_module, sampler_name)()
     sampler.skip(skip_rng_iterations)
@@ -61,7 +62,7 @@ def main(
 
             e = vamp.Environment()
             for sphere in spheres_copy:
-                sphere += np.random.uniform(low = -variation, high = variation, size = (3, ))
+                sphere += np.random.uniform(low=-variation, high=variation, size=(3,))
                 e.add_sphere(vamp.Sphere(sphere, radius))
 
             if vamp.panda.validate(a, e) and vamp.panda.validate(b, e):
@@ -76,21 +77,15 @@ def main(
         df["simplification_time"] = df["simplification_time"].dt.microseconds
 
         # Get summary statistics
-        stats = df[[
-            "planning_time",
-            "simplification_time",
-            "initial_path_cost",
-            "simplified_path_cost",
-            "planning_iterations"
-            ]].describe()
+        stats = df[["planning_time", "simplification_time", "initial_path_cost", "simplified_path_cost", "planning_iterations"]].describe()
 
         print(stats)
 
     if visualize:
         from vamp import pybullet_interface as vpb
 
-        robot_dir = Path(__file__).parent.parent / 'resources' / 'panda'
-        sim = vpb.PyBulletSimulator(str(robot_dir / f"panda_spherized.urdf"), vamp_module.joint_names(), True)
+        robot_dir = Path(__file__).parent.parent / "resources" / "panda"
+        sim = vpb.PyBulletSimulator(str(robot_dir / "panda_spherized.urdf"), vamp_module.joint_names(), True)
 
         e = vamp.Environment()
         for sphere in problem:

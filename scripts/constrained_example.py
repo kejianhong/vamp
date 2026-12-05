@@ -11,13 +11,14 @@ Start and goal must lie on the constraint manifold: the planners raise ValueErro
 otherwise, so this script projects them first with the module's project() helper.
 """
 
-from pathlib import Path
 import time
+from pathlib import Path
 
 import numpy as np
+from fire import Fire
+
 import vamp
 from vamp import transformations as tr
-from fire import Fire
 
 # Sphere cage for the plane example (from the original constrained-planning demos).
 PLANE_PROBLEM = [
@@ -74,10 +75,8 @@ def pose_to_transform(pose):
 def line_problem(module):
     # The end-effector slides along the y axis of LINE_POSE (position held to +-2.5 mm off the axis,
     # orientation free) while ten small cuboids are in the way.
-    start_seed = np.array([0.973156, 0.403079, 0.110229, -1.873058, -0.063795, 2.27308, 1.907363],
-                          dtype=np.float32)
-    goal_seed = np.array([-1.24479, 0.703143, 0.134544, -1.384665, -0.106787, 2.081792, -0.299777],
-                         dtype=np.float32)
+    start_seed = np.array([0.973156, 0.403079, 0.110229, -1.873058, -0.063795, 2.27308, 1.907363], dtype=np.float32)
+    goal_seed = np.array([-1.24479, 0.703143, 0.134544, -1.384665, -0.106787, 2.081792, -0.299777], dtype=np.float32)
 
     tsr = module.TaskSpaceConstraint(
         IDENTITY,
@@ -129,13 +128,11 @@ def bimanual_problem(module):
     # Both seeds keep >5cm clearance from the shelf: the object starts held low in
     # front of the shelf and ends held above the top board.
     start_seed = np.array(
-        [-1.388458, 1.789655, 0.526891, -2.779171, -0.986079, 3.079894, -0.75567,
-         1.630401, 0.982874, -0.542026, -2.682339, -0.376891, 2.048735, 0.422199],
+        [-1.388458, 1.789655, 0.526891, -2.779171, -0.986079, 3.079894, -0.75567, 1.630401, 0.982874, -0.542026, -2.682339, -0.376891, 2.048735, 0.422199],
         dtype=np.float32,
     )
     goal_seed = np.array(
-        [-2.118829, 0.419675, 2.249477, -2.045575, 1.324726, 1.762167, -0.726496,
-         1.423746, 1.290487, -2.148522, -2.168713, -0.143205, 2.446808, -1.55776],
+        [-2.118829, 0.419675, 2.249477, -2.045575, 1.324726, 1.762167, -0.726496, 1.423746, 1.290487, -2.148522, -2.168713, -0.143205, 2.446808, -1.55776],
         dtype=np.float32,
     )
 
@@ -179,8 +176,7 @@ def main(
 ):
     robot_name, problem, urdf = PROBLEMS[mode]
 
-    (module, planner_func, plan_settings,
-     simp_settings) = vamp.configure_robot_and_planner_with_kwargs(robot_name, planner, **kwargs)
+    (module, planner_func, plan_settings, simp_settings) = vamp.configure_robot_and_planner_with_kwargs(robot_name, planner, **kwargs)
 
     if planner == "rrtc" or planner == "grrtstar":
         plan_settings.range = range_
@@ -205,17 +201,9 @@ def main(
             setattr(constraint_settings, name, value)
 
     rrtc_settings = plan_settings.rrtc if planner == "aorrtc" else plan_settings
-    planner_fields = " ".join(
-        f"{name}={getattr(rrtc_settings, name, 'n/a')}"
-        for name in ("range", "dynamic_domain", "radius", "dd_radius", "max_iterations", "max_samples")
-        if hasattr(rrtc_settings, name))
+    planner_fields = " ".join(f"{name}={getattr(rrtc_settings, name, 'n/a')}" for name in ("range", "dynamic_domain", "radius", "dd_radius", "max_iterations", "max_samples") if hasattr(rrtc_settings, name))
     print(f"planner settings ({planner}): {planner_fields}")
-    print(
-        "constraint settings: " +
-        " ".join(f"{name}={getattr(constraint_settings, name)}" for name in (
-            "method", "descend_rate", "tolerance", "max_iterations", "perturbation_scale",
-            "emit_all_waypoints", "connect_slack", "reached_radius2", "endpoint_tolerance2",
-            "hold_satisfied_rows")))
+    print("constraint settings: " + " ".join(f"{name}={getattr(constraint_settings, name)}" for name in ("method", "descend_rate", "tolerance", "max_iterations", "perturbation_scale", "emit_all_waypoints", "connect_slack", "reached_radius2", "endpoint_tolerance2", "hold_satisfied_rows")))
 
     start_seed, goal_seed, constraints, e = problem(module)
     n_q = len(start_seed)
@@ -225,8 +213,7 @@ def main(
         """Print and return (on_manifold, collision_free) for a configuration."""
         on_manifold = bool(module.satisfied(q, constraints, constraint_settings))
         collision_free = bool(module.validate(q, e))
-        print(f"  {label:<16} on_manifold={'PASS' if on_manifold else 'FAIL'}  "
-              f"collision_free={'PASS' if collision_free else 'FAIL'}")
+        print(f"  {label:<16} on_manifold={'PASS' if on_manifold else 'FAIL'}  collision_free={'PASS' if collision_free else 'FAIL'}")
         return on_manifold, collision_free
 
     print("start/goal checks:")
@@ -250,31 +237,25 @@ def main(
 
     sampler = module.halton()
     elapsed = time.perf_counter()
-    result = planner_func(
-        start, goal, e, plan_settings, sampler,
-        constraints=constraints, constraint_settings=constraint_settings)
+    result = planner_func(start, goal, e, plan_settings, sampler, constraints=constraints, constraint_settings=constraint_settings)
     elapsed = time.perf_counter() - elapsed
 
     if not result.solved:
         raise RuntimeError("planning failed")
 
-    simple = module.simplify(
-        result.path, e, simp_settings, sampler,
-        constraints=constraints, constraint_settings=constraint_settings)
+    simple = module.simplify(result.path, e, simp_settings, sampler, constraints=constraints, constraint_settings=constraint_settings)
 
     path = simple.path
 
     print(f"{mode} with {planner}: solved in {elapsed * 1e3:.1f} ms with {result.iterations} iterations")
-    print(f"path: {len(result.path)} -> {len(path)} states, "
-          f"cost {result.path.cost():.4f} -> {path.cost():.4f}")
+    print(f"path: {len(result.path)} -> {len(path)} states, cost {result.path.cost():.4f} -> {path.cost():.4f}")
 
-    on_manifold = all(
-        module.satisfied(path[i], constraints, constraint_settings) for i in range(len(path)))
+    on_manifold = all(module.satisfied(path[i], constraints, constraint_settings) for i in range(len(path)))
     print(f"all waypoints on manifold: {on_manifold}")
 
     if visualize:
         from viser import transforms as tf
-        from viser_utils import setup_viser_with_robot, add_point_cloud, add_spheres, add_trajectory
+        from viser_utils import add_point_cloud, add_spheres, add_trajectory, setup_viser_with_robot
 
         robot_dir = Path(__file__).parents[1] / "resources" / "panda"
         server, robot = setup_viser_with_robot(robot_dir, urdf)

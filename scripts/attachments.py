@@ -1,16 +1,16 @@
 from pathlib import Path
+
 import numpy as np
+from fire import Fire
 
 import vamp
 from vamp import pybullet_interface as vpb
 
-from fire import Fire
-
 # Starting configuration
-a = [0., -0.785, 0., -2.356, 0., 1.571, 0.785]
+a = [0.0, -0.785, 0.0, -2.356, 0.0, 1.571, 0.785]
 
 # Goal configuration
-b = [2.35, 1., 0., -0.8, 0, 2.5, 0.785]
+b = [2.35, 1.0, 0.0, -0.8, 0, 2.5, 0.785]
 
 # Problem specification: a list of sphere centers
 problem = [
@@ -28,7 +28,7 @@ problem = [
     [-0.35, -0.35, 0.8],
     [0, -0.55, 0.8],
     [0.35, -0.35, 0.8],
-    ]
+]
 
 
 def main(
@@ -37,10 +37,9 @@ def main(
     attachment_offset: float = 0.14,
     planner: str = "rrtc",
     **kwargs,
-    ):
+):
 
-    (vamp_module, planner_func, plan_settings,
-     simp_settings) = vamp.configure_robot_and_planner_with_kwargs("panda", planner, **kwargs)
+    (vamp_module, planner_func, plan_settings, simp_settings) = vamp.configure_robot_and_planner_with_kwargs("panda", planner, **kwargs)
 
     # Create an attachment offset on the Z-axis from the end-effector frame
     tf = np.identity(4)
@@ -50,7 +49,7 @@ def main(
     # Add a single sphere to the attachment - spheres are added in the attachment's local frame
     attachment.add_spheres([vamp.Sphere([0, 0, 0], attachment_radius)])
 
-    robot_dir = Path(__file__).parents[1] / 'resources' / 'panda'
+    robot_dir = Path(__file__).parents[1] / "resources" / "panda"
     sim = vpb.PyBulletSimulator(str(robot_dir / "panda_spherized.urdf"), vamp_module.joint_names(), True)
 
     e = vamp.Environment()

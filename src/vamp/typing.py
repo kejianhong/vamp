@@ -1,4 +1,4 @@
-from typing import Tuple, List, Union
+from typing import List, Tuple, Union
 
 Vector3 = Union[Tuple[float, float, float], List[float]]
 Vector4 = Union[Tuple[float, float, float, float], List[float]]

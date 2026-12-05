@@ -22,30 +22,16 @@ import time
 from pathlib import Path
 
 import numpy as np
-import vamp
 from fire import Fire
+
+import vamp
 
 # Free-flyer q layout: base translation (x y z), base quaternion (qx qy qz qw), then the
 # 24 actuated joints (left leg, left arm, right leg, right arm).
 CONFIGS = {
-    "standing": [
-        0.028748, -0.0189052, -0.0145299, 0.00483, 0.00413, -0.00106, 0.99998,
-        0.397209, -0.0082068, 0.284002, 0.290042, -0.0213535, -0.235481, -0.031921, 0.00127043,
-        -0.0782953, 1.04159, 0.0284093, -0.0123198,
-        -0.358284, -0.013361, -0.278441, -0.268447, 0.0177607, 0.212721, -0.0692397, -0.000343739,
-        0.068962, -1.23829, 0.0369306, -0.00862385],
-    "box_top_shelf_pickup": [
-        0.00779, -0.02074, 0.00461, -0.00213, -0.00449, -0.00263, 0.99998,
-        0.38120, 0.00154, 0.28644, 0.32323, -0.00734, -0.29696, 0.07485, 0.01125,
-        0.08865, -0.26348, -0.00645, 0.11539,
-        -0.37495, -0.00330, -0.29074, -0.31914, 0.01103, 0.28118, -0.13812, 0.00576,
-        0.16191, 0.27674, 0.06755, -0.09470],
-    "rack_2": [
-        0.00927, -0.01219, -0.47283, -0.00698, -0.01481, -0.00458, 0.99986,
-        0.40005, 0.01408, -0.23717, -0.84704, -0.02429, 0.90190, -0.48186, 0.04543,
-        -0.17059, -0.36363, 0.06204, 1.09005,
-        -0.36164, -0.00267, 0.22962, 0.84538, 0.02448, -0.90900, 0.40052, 0.03680,
-        -0.29646, 0.37895, -0.15478, -1.16821],
+    "standing": [0.028748, -0.0189052, -0.0145299, 0.00483, 0.00413, -0.00106, 0.99998, 0.397209, -0.0082068, 0.284002, 0.290042, -0.0213535, -0.235481, -0.031921, 0.00127043, -0.0782953, 1.04159, 0.0284093, -0.0123198, -0.358284, -0.013361, -0.278441, -0.268447, 0.0177607, 0.212721, -0.0692397, -0.000343739, 0.068962, -1.23829, 0.0369306, -0.00862385],
+    "box_top_shelf_pickup": [0.00779, -0.02074, 0.00461, -0.00213, -0.00449, -0.00263, 0.99998, 0.38120, 0.00154, 0.28644, 0.32323, -0.00734, -0.29696, 0.07485, 0.01125, 0.08865, -0.26348, -0.00645, 0.11539, -0.37495, -0.00330, -0.29074, -0.31914, 0.01103, 0.28118, -0.13812, 0.00576, 0.16191, 0.27674, 0.06755, -0.09470],
+    "rack_2": [0.00927, -0.01219, -0.47283, -0.00698, -0.01481, -0.00458, 0.99986, 0.40005, 0.01408, -0.23717, -0.84704, -0.02429, 0.90190, -0.48186, 0.04543, -0.17059, -0.36363, 0.06204, 1.09005, -0.36164, -0.00267, 0.22962, 0.84538, 0.02448, -0.90900, 0.40052, 0.03680, -0.29646, 0.37895, -0.15478, -1.16821],
 }
 
 IDENTITY = [1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
@@ -103,8 +89,7 @@ def make_constraints(module, transport):
 
     constraints = [feet, com, loops]
     if transport:
-        constraints.append(
-            module.BimanualTaskSpaceConstraint(BOX_GRASP, BOX_GRASP_LOWER, BOX_GRASP_UPPER))
+        constraints.append(module.BimanualTaskSpaceConstraint(BOX_GRASP, BOX_GRASP_LOWER, BOX_GRASP_UPPER))
 
     return constraints
 
@@ -126,8 +111,7 @@ def main(
     **kwargs,
 ):
     kwargs.setdefault("max_iterations", 100000)
-    (module, planner_func, plan_settings,
-     simp_settings) = vamp.configure_robot_and_planner_with_kwargs("digit", planner, **kwargs)
+    (module, planner_func, plan_settings, simp_settings) = vamp.configure_robot_and_planner_with_kwargs("digit", planner, **kwargs)
 
     rrtc_settings = plan_settings.rrtc if planner == "aorrtc" else plan_settings
     rrtc_settings.range = range_
@@ -161,26 +145,19 @@ def main(
 
     sampler = module.halton()
     elapsed = time.perf_counter()
-    result = planner_func(
-        start_c, goal_c, e, plan_settings, sampler,
-        constraints=constraints, constraint_settings=constraint_settings)
+    result = planner_func(start_c, goal_c, e, plan_settings, sampler, constraints=constraints, constraint_settings=constraint_settings)
     elapsed = time.perf_counter() - elapsed
 
     if not result.solved:
         raise RuntimeError("planning failed")
 
-    simple = module.simplify(
-        result.path, e, simp_settings, sampler,
-        constraints=constraints, constraint_settings=constraint_settings)
+    simple = module.simplify(result.path, e, simp_settings, sampler, constraints=constraints, constraint_settings=constraint_settings)
 
     path = simple.path
-    on_manifold = all(
-        module.satisfied(path[i], constraints, constraint_settings) for i in range(len(path)))
+    on_manifold = all(module.satisfied(path[i], constraints, constraint_settings) for i in range(len(path)))
 
-    print(f"{start} -> {goal} with {planner}: solved in {elapsed * 1e3:.1f} ms, "
-          f"{result.iterations} iterations")
-    print(f"path: {len(result.path)} -> {len(path)} states, "
-          f"cost {result.path.cost():.4f} -> {path.cost():.4f}")
+    print(f"{start} -> {goal} with {planner}: solved in {elapsed * 1e3:.1f} ms, {result.iterations} iterations")
+    print(f"path: {len(result.path)} -> {len(path)} states, cost {result.path.cost():.4f} -> {path.cost():.4f}")
     print(f"all waypoints on manifold: {on_manifold}")
 
     if output:
@@ -210,8 +187,7 @@ def main(
         # module's first seven names are the floating base (x y z qx qy qz qw).
         import yourdfpy
 
-        urdf = yourdfpy.URDF.load(
-            str(ROBOT_DIR / ROBOT_URDF), load_meshes=False, build_collision_scene_graph=False)
+        urdf = yourdfpy.URDF.load(str(ROBOT_DIR / ROBOT_URDF), load_meshes=False, build_collision_scene_graph=False)
         names = list(module.joint_names())[7:]
         remap = [names.index(n) for n in urdf.actuated_joint_names]
 
@@ -221,8 +197,7 @@ def main(
         corners = [midpoint + [vx, vy, 0.0] for vx, vy in SUPPORT_POLYGON]
         server.scene.add_line_segments(
             "/constraint/support_polygon",
-            points=np.array([[corners[i], corners[(i + 1) % len(corners)]]
-                             for i in range(len(corners))]),
+            points=np.array([[corners[i], corners[(i + 1) % len(corners)]] for i in range(len(corners))]),
             colors=(255, 140, 0),
             line_width=4.0,
         )
@@ -236,11 +211,9 @@ def main(
             robot.update_cfg(q[7:][remap])
 
         show(trajectory[0])
-        slider = server.gui.add_slider(
-            "Current Waypoint", min=0, max=len(trajectory) - 1, step=1, initial_value=0)
+        slider = server.gui.add_slider("Current Waypoint", min=0, max=len(trajectory) - 1, step=1, initial_value=0)
         autoplay = server.gui.add_checkbox("Autoplay", initial_value=True)
-        rate = server.gui.add_slider(
-            "Playback Rate (Hz)", min=1.0, max=60.0, step=1.0, initial_value=20.0)
+        rate = server.gui.add_slider("Playback Rate (Hz)", min=1.0, max=60.0, step=1.0, initial_value=20.0)
 
         @slider.on_update
         def _(event):

@@ -15,9 +15,10 @@ import time
 from pathlib import Path
 
 import numpy as np
-import vamp
 from fire import Fire
 from scipy.spatial.transform import Rotation
+
+import vamp
 
 # Scene: mmpx handrail_climbing2 problem_02_scene.yml. Rails run along world Y, spaced
 # 0.7 m in X; the grasp line (rail axis) sits 0.12 m above the rail frame origin.
@@ -63,12 +64,7 @@ LEG_SLICE = {"left": slice(7, 14), "right": slice(14, 21)}
 # offset, so a base of (0, 0, -1.2) puts the robot at the mmpx world origin. Arms are
 # tucked less than in mmpx to clear the conservative spherization.
 START = np.array(
-    [0, 0, -1.2, 0, 0, 1, 0]
-    + [0, 0, 0, 1.6708, 0, 1.6708, 1.6708]
-    + [0, 0, 0, 1.5708, 0, 1.5708, 1.5708]
-    + [0]
-    + [1.272665, -0.99626, -1.8326, -2.44346, 1.39626, 0, 0]
-    + [-1.272665, -0.99626, 1.8326, -2.44346, -1.39626, 0, 0],
+    [0, 0, -1.2, 0, 0, 1, 0] + [0, 0, 0, 1.6708, 0, 1.6708, 1.6708] + [0, 0, 0, 1.5708, 0, 1.5708, 1.5708] + [0] + [1.272665, -0.99626, -1.8326, -2.44346, 1.39626, 0, 0] + [-1.272665, -0.99626, 1.8326, -2.44346, -1.39626, 0, 0],
     dtype=np.float32,
 )
 
@@ -101,9 +97,7 @@ class ForwardKinematics:
     def __init__(self, joint_names):
         import yourdfpy
 
-        self.urdf = yourdfpy.URDF.load(
-            str(ROBOT_DIR / ROBOT_URDF), load_meshes=False,
-            build_collision_scene_graph=False)
+        self.urdf = yourdfpy.URDF.load(str(ROBOT_DIR / ROBOT_URDF), load_meshes=False, build_collision_scene_graph=False)
         names = list(joint_names)[7:]
         self.remap = [names.index(n) for n in self.urdf.actuated_joint_names]
 
@@ -123,9 +117,7 @@ def clear_of_rails(center, radius):
     if abs(center[1]) > RAIL_HALF_LENGTH + 0.1:
         return True
 
-    return all(
-        np.hypot(center[0] - x, center[2] - GRASP_Z) > radius + RAIL_CLEARANCE
-        for x in RAIL_X)
+    return all(np.hypot(center[0] - x, center[2] - GRASP_Z) > radius + RAIL_CLEARANCE for x in RAIL_X)
 
 
 def sample_spheres(module, n, rng):
@@ -162,8 +154,7 @@ def build_environment(spheres, exclude_rails):
         if i in exclude_rails:  # a foot touches these rails during the step
             continue
 
-        e.add_capsule(vamp.Cylinder(
-            [x, -RAIL_HALF_LENGTH, GRASP_Z], [x, RAIL_HALF_LENGTH, GRASP_Z], RAIL_RADIUS))
+        e.add_capsule(vamp.Cylinder([x, -RAIL_HALF_LENGTH, GRASP_Z], [x, RAIL_HALF_LENGTH, GRASP_Z], RAIL_RADIUS))
 
     for center, radius in spheres:
         e.add_sphere(vamp.Sphere(center, radius))
@@ -182,9 +173,21 @@ def make_constraint(module, references, bounds):
 
 
 def plan_step(
-    module, planner_func, plan_settings, simp_settings, fk,
-    config, pinned, moving, target_rail, e,
-    constraint_settings, goal_settings, seed_attempts, plan_rounds, rng,
+    module,
+    planner_func,
+    plan_settings,
+    simp_settings,
+    fk,
+    config,
+    pinned,
+    moving,
+    target_rail,
+    e,
+    constraint_settings,
+    goal_settings,
+    seed_attempts,
+    plan_rounds,
+    rng,
 ):
     """Plan one gait step: `pinned` foot stays grasped where it is, `moving` foot
     swings to `target_rail`. Returns the simplified path (ends at the step goal)."""
@@ -237,13 +240,11 @@ def plan_step(
 
             attempt += 1
             try:
-                candidate = np.array(
-                    module.project(seed, goal_constraints, goal_settings), dtype=np.float32)
+                candidate = np.array(module.project(seed, goal_constraints, goal_settings), dtype=np.float32)
             except ValueError:
                 continue
 
-            if module.validate(candidate, e) and \
-                    module.satisfied(candidate, constraints, constraint_settings):
+            if module.validate(candidate, e) and module.satisfied(candidate, constraints, constraint_settings):
                 goals.append(candidate)
 
     sampler = module.halton()
@@ -254,9 +255,7 @@ def plan_step(
         if not goals:
             continue
 
-        result = planner_func(
-            start, goals, e, plan_settings, sampler,
-            constraints=constraints, constraint_settings=constraint_settings)
+        result = planner_func(start, goals, e, plan_settings, sampler, constraints=constraints, constraint_settings=constraint_settings)
         if result.solved:
             break
 
@@ -267,27 +266,17 @@ def plan_step(
     if result is None or not result.solved:
         raise RuntimeError(f"planning failed for {moving} foot to rail {target_rail}")
 
-    simple = module.simplify(
-        result.path, e, simp_settings, sampler,
-        constraints=constraints, constraint_settings=constraint_settings)
+    simple = module.simplify(result.path, e, simp_settings, sampler, constraints=constraints, constraint_settings=constraint_settings)
 
     path = simple.path
-    if not all(module.satisfied(path[i], constraints, constraint_settings)
-               for i in range(len(path))):
+    if not all(module.satisfied(path[i], constraints, constraint_settings) for i in range(len(path))):
         raise RuntimeError("simplified path leaves the mode manifold")
 
-    drift = max(
-        np.linalg.norm(fk.link_pose(np.array(path[i]), FOOT_TIP[pinned])[:3, 3]
-                       - pinned_pose[:3, 3])
-        for i in range(len(path)))
+    drift = max(np.linalg.norm(fk.link_pose(np.array(path[i]), FOOT_TIP[pinned])[:3, 3] - pinned_pose[:3, 3]) for i in range(len(path)))
     landing = fk.link_pose(np.array(path[len(path) - 1]), FOOT_TIP[moving])[:3, 3]
 
-    print(f"step: {moving} foot -> rail {target_rail}: solved in {elapsed * 1e3:.1f} ms "
-          f"({len(goals)} goal grasps), {len(result.path)} -> {len(path)} states, "
-          f"cost {path.cost():.4f}")
-    print(f"  pinned {pinned} foot max drift {drift * 1e3:.2f} mm; "
-          f"{moving} foot lands at {np.round(landing, 4)} "
-          f"(rail x = {RAIL_X[target_rail]}, grasp z = {GRASP_Z})")
+    print(f"step: {moving} foot -> rail {target_rail}: solved in {elapsed * 1e3:.1f} ms ({len(goals)} goal grasps), {len(result.path)} -> {len(path)} states, cost {path.cost():.4f}")
+    print(f"  pinned {pinned} foot max drift {drift * 1e3:.2f} mm; {moving} foot lands at {np.round(landing, 4)} (rail x = {RAIL_X[target_rail]}, grasp z = {GRASP_Z})")
 
     return np.array([np.array(path[i]) for i in range(len(path))], dtype=np.float32)
 
@@ -303,8 +292,7 @@ def main(
     **kwargs,
 ):
     kwargs.setdefault("max_iterations", 10000)
-    (module, planner_func, plan_settings,
-     simp_settings) = vamp.configure_robot_and_planner_with_kwargs("r2c6", planner, **kwargs)
+    (module, planner_func, plan_settings, simp_settings) = vamp.configure_robot_and_planner_with_kwargs("r2c6", planner, **kwargs)
 
     # Dynamic-domain's default radius (4) is far below typical sample-to-tree
     # distances in this robot's raw-unit configuration space, which silently skips
@@ -338,8 +326,7 @@ def main(
     config = START
     waypoints = [START[np.newaxis, :]]
     for target_rail in targets:
-        moving = "left" if feet_on["left"] is None or \
-            feet_on["left"] < feet_on["right"] else "right"
+        moving = "left" if feet_on["left"] is None or feet_on["left"] < feet_on["right"] else "right"
         pinned = "right" if moving == "left" else "left"
 
         # Rails a foot touches during this step leave the collision environment: the
@@ -347,19 +334,14 @@ def main(
         exclude = {feet_on[pinned], feet_on[moving], target_rail} - {None}
         e = build_environment(spheres, exclude)
 
-        path = plan_step(
-            module, planner_func, plan_settings, simp_settings, fk,
-            config, pinned, moving, target_rail, e,
-            constraint_settings, goal_settings, seed_attempts, plan_rounds, rng)
+        path = plan_step(module, planner_func, plan_settings, simp_settings, fk, config, pinned, moving, target_rail, e, constraint_settings, goal_settings, seed_attempts, plan_rounds, rng)
 
         waypoints.append(path[1:] if np.allclose(path[0], config) else path)
         config = path[-1]
         feet_on[moving] = target_rail
 
     trajectory = np.vstack(waypoints)
-    print(f"gait complete: {len(targets)} steps, "
-          f"{len(trajectory)} total states; final stance "
-          f"left = rail {feet_on['left']}, right = rail {feet_on['right']}")
+    print(f"gait complete: {len(targets)} steps, {len(trajectory)} total states; final stance left = rail {feet_on['left']}, right = rail {feet_on['right']}")
 
     if visualize:
         from viser_utils import add_spheres, setup_viser_with_robot
@@ -397,11 +379,9 @@ def main(
         )
 
         show(trajectory[0])
-        slider = server.gui.add_slider(
-            "Current Waypoint", min=0, max=len(trajectory) - 1, step=1, initial_value=0)
+        slider = server.gui.add_slider("Current Waypoint", min=0, max=len(trajectory) - 1, step=1, initial_value=0)
         autoplay = server.gui.add_checkbox("Autoplay", initial_value=True)
-        rate = server.gui.add_slider(
-            "Playback Rate (Hz)", min=1.0, max=60.0, step=1.0, initial_value=20.0)
+        rate = server.gui.add_slider("Playback Rate (Hz)", min=1.0, max=60.0, step=1.0, initial_value=20.0)
 
         @slider.on_update
         def _(event):
