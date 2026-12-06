@@ -1,3 +1,28 @@
+from pathlib import Path
+from typing import Any, Dict, List, Tuple
+
+from . import _core
+from ._core import AORRTCSettings as AORRTCSettings
+from ._core import Attachment as Attachment
+from ._core import ConstraintSettings as ConstraintSettings
+from ._core import Cuboid as Cuboid
+from ._core import Cylinder as Cylinder
+from ._core import Environment as Environment
+from ._core import FCITNeighborParams as FCITNeighborParams
+from ._core import FCITSettings as FCITSettings
+from ._core import GRRTStarSettings as GRRTStarSettings
+from ._core import PRMNeighborParams as PRMNeighborParams
+from ._core import PRMSettings as PRMSettings
+from ._core import ProjMethod as ProjMethod
+from ._core import RRTCSettings as RRTCSettings
+from ._core import SimplifyRoutine as SimplifyRoutine
+from ._core import SimplifySettings as SimplifySettings
+from ._core import Sphere as Sphere
+from ._core import filter_pointcloud as filter_pointcloud
+from .constants import *
+
+robots = _core.robots()
+
 __all__ = [
     "AORRTCSettings",
     "Attachment",
@@ -23,44 +48,17 @@ __all__ = [
     "robots",
 ]
 
-from pathlib import Path
-from typing import Any, Dict, List, Tuple, Union
-
-from numpy import float32
-from numpy.typing import NDArray
-
-from . import _core
-from ._core import AORRTCSettings as AORRTCSettings
-from ._core import Attachment as Attachment
-from ._core import ConstraintSettings as ConstraintSettings
-from ._core import Cuboid as Cuboid
-from ._core import Cylinder as Cylinder
-from ._core import Environment as Environment
-from ._core import FCITNeighborParams as FCITNeighborParams
-from ._core import FCITSettings as FCITSettings
-from ._core import GRRTStarSettings as GRRTStarSettings
-from ._core import PRMNeighborParams as PRMNeighborParams
-from ._core import PRMSettings as PRMSettings
-from ._core import ProjMethod as ProjMethod
-from ._core import RRTCSettings as RRTCSettings
-from ._core import SimplifyRoutine as SimplifyRoutine
-from ._core import SimplifySettings as SimplifySettings
-from ._core import Sphere as Sphere
-from ._core import filter_pointcloud as filter_pointcloud
-from .constants import *
-
-robots = _core.robots()
-
 for robot in robots:
     globals()[robot] = getattr(_core, robot)
-    __all__.append(robot)
+
+__all__ += robots  # pyright: ignore[reportUnsupportedDunderAll]
 
 
 def png_to_heightfield(
     filename: Path,
     center: Tuple[float, float, float],
     scaling: Tuple[float, float, float],
-):
+) -> Any:
     import numpy as np
     from PIL import Image
 
@@ -71,7 +69,7 @@ def png_to_heightfield(
     return _core.make_heightfield(center, scaling, array.shape, list(array.flatten()))
 
 
-def configure_robot_and_planner_with_kwargs(robot_name: str, planner_name: str, **kwargs):
+def configure_robot_and_planner_with_kwargs(robot_name: str, planner_name: str, **kwargs: Any) -> Tuple[Any, Any, Any, SimplifySettings]:
     # Dotted names address nested submodules.
     robot_module: Any = _core
     try:
@@ -81,10 +79,11 @@ def configure_robot_and_planner_with_kwargs(robot_name: str, planner_name: str, 
         raise ValueError(f"Robot {robot_name} does not exist!")
 
     try:
-        planner_func = getattr(robot_module, planner_name)
+        planner_func: Any = getattr(robot_module, planner_name)
     except AttributeError:
         raise ValueError(f"Robot {robot_name} does not support planner {planner_name}!")
 
+    plan_settings: Any
     if planner_name == "rrtc":
         plan_settings = RRTCSettings()
         if robot_name in ROBOT_RRT_RANGES:
@@ -153,7 +152,7 @@ def configure_robot_and_planner_with_kwargs(robot_name: str, planner_name: str, 
     return robot_module, planner_func, plan_settings, simp_settings
 
 
-def problem_dict_to_vamp(problem: Dict[str, List[Dict[str, Union[float, NDArray[float32]]]]], ignore_names: List[str] = []) -> Environment:
+def problem_dict_to_vamp(problem: Dict[str, Any], ignore_names: List[str] = []) -> Environment:
     env = Environment()
     for obj in problem["sphere"]:
         if obj["name"] not in ignore_names:
@@ -200,16 +199,17 @@ def problem_dict_to_vamp(problem: Dict[str, List[Dict[str, Union[float, NDArray[
 
 
 def results_to_dict(
-    planning_result,
-    simplification_result=None,
+    planning_result: Any,
+    simplification_result: Any = None,
 ) -> Dict[str, Any]:
+    import importlib
 
     try:
-        import pandas as pd
+        pd: Any = importlib.import_module("pandas")
     except ImportError:
         raise RuntimeError("pandas is not installed!")
 
-    data = {
+    data: Dict[str, Any] = {
         "planning_time": pd.Timedelta(nanoseconds=planning_result.nanoseconds),
         "planning_iterations": planning_result.iterations,
         "solved": bool(planning_result.path),
@@ -218,6 +218,7 @@ def results_to_dict(
         "initial_path_cost": planning_result.path.cost(),
     }
 
+    simp_data: Dict[str, Any]
     if simplification_result:
         simp_data = {
             "simplification_time": pd.Timedelta(nanoseconds=simplification_result.nanoseconds),

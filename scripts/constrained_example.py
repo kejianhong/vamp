@@ -287,7 +287,8 @@ def main(
                 "/constraint/line",
                 points=np.array([[origin - LINE_EXTENT * axis, origin + LINE_EXTENT * axis]]),
                 colors=(255, 140, 0),
-                line_width=4.0,
+                thickness=4.0,
+                thickness_units="screen",
             )
             server.scene.add_frame(
                 "/constraint/reference",
@@ -317,6 +318,7 @@ def main(
             add_point_cloud(server, ee_trace, colors=[0, 255, 0], point_size=0.008, prefix="/ee_trace")
 
         slider = add_trajectory(server, waypoints, robot, [], [[]])
+        assert slider is not None
         play = server.gui.add_checkbox("Play", initial_value=True)
 
         # Paths carry no timing, so they step at a constant rate.

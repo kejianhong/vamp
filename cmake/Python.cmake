@@ -124,12 +124,6 @@ if(VAMP_BUILD_PYTHON_BINDINGS)
   )
 
 
-  if($ENV{GITHUB_ACTIONS})
-    set(STUB_PREFIX "")
-  else()
-    set(STUB_PREFIX "${CMAKE_BINARY_DIR}/stubs/")
-  endif()
-
   # Disable strict warnings for Python bindings to maintain compatibility
   if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
     target_compile_options(_core_ext PRIVATE -Wno-c++11-narrowing -Wno-sign-compare)
@@ -147,24 +141,70 @@ if(VAMP_BUILD_PYTHON_BINDINGS)
       )
   endif()
 
+  # --- Python type stubs ---------------------------------------------------
+  # _core_ext is a single extension module that also registers robot
+  # submodules such as vamp._core._core_ext.sphere.  Generate one stub package
+  # next to the sources for local builds (so Pylance/mypy discover it), and in
+  # the build tree for wheel builds:
+  #   src/vamp/_core/_core_ext/__init__.pyi
+  #   src/vamp/_core/_core_ext/<robot>.pyi
+  if(SKBUILD)
+    set(VAMP_STUB_ROOT "${CMAKE_BINARY_DIR}/stubs")
+  else()
+    set(VAMP_STUB_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/src/vamp/_core")
+  endif()
+
+  # Stubgen has to import the extension as vamp._core._core_ext.  A minimal
+  # package root avoids importing the real vamp package (which pulls in numpy
+  # and is not guaranteed to be available in the build environment).
+  set(VAMP_STUBGEN_ROOT "${CMAKE_BINARY_DIR}/stubgen_root")
+  set(VAMP_STUBGEN_STAMP "${VAMP_STUBGEN_ROOT}/.ready")
+  add_custom_command(
+    OUTPUT "${VAMP_STUBGEN_STAMP}"
+    COMMAND ${CMAKE_COMMAND} -E rm -rf "${VAMP_STUBGEN_ROOT}"
+    COMMAND ${CMAKE_COMMAND} -E make_directory "${VAMP_STUBGEN_ROOT}/vamp/_core"
+    COMMAND ${CMAKE_COMMAND} -E touch "${VAMP_STUBGEN_ROOT}/vamp/__init__.py"
+    COMMAND ${CMAKE_COMMAND} -E touch "${VAMP_STUBGEN_ROOT}/vamp/_core/__init__.py"
+    COMMAND ${CMAKE_COMMAND} -E create_symlink
+            "$<TARGET_FILE:_core_ext>"
+            "${VAMP_STUBGEN_ROOT}/vamp/_core/$<TARGET_FILE_NAME:_core_ext>"
+    COMMAND ${CMAKE_COMMAND} -E touch "${VAMP_STUBGEN_STAMP}"
+    DEPENDS _core_ext "$<TARGET_FILE:_core_ext>"
+    COMMENT "Preparing isolated package root for Python stub generation"
+    VERBATIM
+  )
+
+  # Build the staging root exactly once, even with parallel builds: if several
+  # stub targets list the stamp as a file dependency, Make may try to execute
+  # the same custom command concurrently.
+  add_custom_target(vamp_stubgen_root DEPENDS "${VAMP_STUBGEN_STAMP}")
+
+  # Generate one stub per module rather than using nanobind_add_stub's
+  # RECURSIVE/OUTPUT_PATH options, which are only available in newer nanobind
+  # releases.  Importing the modules through the isolated root above makes the
+  # generated files refer to vamp._core._core_ext instead of a top-level
+  # extension module, so they can live next to the package sources.
+  set(VAMP_STUB_DIR "${VAMP_STUB_ROOT}/_core_ext")
   nanobind_add_stub(
     vamp_stub
-    MODULE _core_ext
-    OUTPUT "${STUB_PREFIX}__init__.pyi"
-    PYTHON_PATH $<TARGET_FILE_DIR:_core_ext>
+    MODULE vamp._core._core_ext
+    OUTPUT "${VAMP_STUB_DIR}/__init__.pyi"
+    PYTHON_PATH "${VAMP_STUBGEN_ROOT}"
     DEPENDS _core_ext
     VERBOSE
   )
+  add_dependencies(vamp_stub vamp_stubgen_root)
 
   foreach(robot_name IN LISTS VAMP_ROBOT_MODULES)
     nanobind_add_stub(
       "vamp_${robot_name}_stub"
-      MODULE "_core_ext.${robot_name}"
-      OUTPUT "${STUB_PREFIX}${robot_name}.pyi"
-      PYTHON_PATH $<TARGET_FILE_DIR:_core_ext>
+      MODULE "vamp._core._core_ext.${robot_name}"
+      OUTPUT "${VAMP_STUB_DIR}/${robot_name}.pyi"
+      PYTHON_PATH "${VAMP_STUBGEN_ROOT}"
       DEPENDS _core_ext
       VERBOSE
     )
+    add_dependencies("vamp_${robot_name}_stub" vamp_stubgen_root)
   endforeach()
 
   install(
@@ -174,14 +214,8 @@ if(VAMP_BUILD_PYTHON_BINDINGS)
   )
 
   install(
-    FILES "${STUB_PREFIX}__init__.pyi"
-    DESTINATION "${CMAKE_SOURCE_DIR}/src/vamp/_core"
+    DIRECTORY "${VAMP_STUB_DIR}"
+    DESTINATION "vamp/_core"
+    OPTIONAL
   )
-
-  foreach(robot_name IN LISTS VAMP_ROBOT_MODULES)
-    install(
-      FILES "${STUB_PREFIX}${robot_name}.pyi"
-      DESTINATION "${CMAKE_SOURCE_DIR}/src/vamp/_core"
-    )
-  endforeach()
-endif() 
+endif()

@@ -178,8 +178,12 @@ def main(
         for i, (center, extents) in enumerate(SHELF_CUBOIDS):
             server.scene.add_box(
                 f"/environment/cuboid_{i}",
-                dimensions=tuple(extents),
-                position=tuple(c + s for c, s in zip(center, SHELF_SHIFT)),
+                dimensions=(float(extents[0]), float(extents[1]), float(extents[2])),
+                position=(
+                    float(center[0] + SHELF_SHIFT[0]),
+                    float(center[1] + SHELF_SHIFT[1]),
+                    float(center[2] + SHELF_SHIFT[2]),
+                ),
                 color=(160, 110, 60),
             )
 
@@ -199,7 +203,8 @@ def main(
             "/constraint/support_polygon",
             points=np.array([[corners[i], corners[(i + 1) % len(corners)]] for i in range(len(corners))]),
             colors=(255, 140, 0),
-            line_width=4.0,
+            thickness=4.0,
+            thickness_units="screen",
         )
 
         trajectory = path.numpy()

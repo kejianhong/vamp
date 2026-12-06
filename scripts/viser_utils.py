@@ -1,4 +1,4 @@
-from typing import Sequence, Union
+from typing import Any
 
 import numpy as np
 import viser
@@ -24,14 +24,15 @@ def setup_viser_with_robot(robot_dir, robot_urdf_name):
 def add_point_cloud(
     server: viser.ViserServer,
     point_cloud: np.ndarray,
-    colors: Union[Sequence[int], Sequence[Sequence[int]]] = [],
+    colors: Any = [],
     point_size: float = 0.01,
     prefix: str = "my_point_cloud",
 ):
+    color_array = np.asarray(colors) if len(colors) else np.array([255, 0, 0])
     point_cloud_handle = server.scene.add_point_cloud(
         name=prefix,
         points=point_cloud,
-        colors=colors,
+        colors=color_array,
         point_size=point_size,
     )
     return point_cloud_handle
@@ -39,28 +40,32 @@ def add_point_cloud(
 
 def add_spheres(
     server: viser.ViserServer,
-    sphere_positions: Sequence,
-    sphere_radii: Sequence,
-    colors: Union[Sequence[int], Sequence[Sequence[int]]] = [],
+    sphere_positions: Any,
+    sphere_radii: Any,
+    colors: Any = [],
     prefix: str = "my_sphere",
 ):
     """
     Add spheres to the env/
     Sphere positions are (N,3) and sphere radii are (N)
     """
-    sphere_handles = [None] * len(sphere_positions)
-    if len(colors) == 0:
-        colors = [[255, 0, 0]] * len(sphere_positions)
-    elif len(colors) == 1:
-        colors = colors * len(sphere_positions)
-    else:
-        assert len(colors) == len(sphere_positions)
+    color_array = np.asarray(colors)
+    if color_array.size == 0:
+        color_array = np.tile(np.array([[255, 0, 0]]), (len(sphere_positions), 1))
+    elif color_array.ndim == 1 or color_array.shape == (1, 3):
+        color_array = np.tile(color_array, (len(sphere_positions), 1))
+
+    assert len(color_array) == len(sphere_positions)
+    sphere_handles: list[Any] = []
     for i, (sphere_pos, sphere_rad) in enumerate(zip(sphere_positions, sphere_radii)):
-        sphere_handles[i] = server.scene.add_icosphere(
-            name=f"{prefix}_{i}",
-            radius=sphere_rad,
-            position=tuple(sphere_pos[:3]),
-            color=tuple(colors[i]),
+        position = np.asarray(sphere_pos, dtype=float)
+        sphere_handles.append(
+            server.scene.add_icosphere(
+                name=f"{prefix}_{i}",
+                radius=float(sphere_rad),
+                position=(float(position[0]), float(position[1]), float(position[2])),
+                color=np.asarray(color_array[i], dtype=np.uint8),
+            )
         )
     return sphere_handles
 

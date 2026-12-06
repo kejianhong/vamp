@@ -63,14 +63,14 @@ def main(
             e = vamp.Environment()
             for sphere in spheres_copy:
                 sphere += np.random.uniform(low=-variation, high=variation, size=(3,))
-                e.add_sphere(vamp.Sphere(sphere, radius))
+                e.add_sphere(vamp.Sphere([float(c) for c in sphere], radius))
 
             if vamp.panda.validate(a, e) and vamp.panda.validate(b, e):
                 result = planner_func(a, b, e, plan_settings, sampler)
                 simple = vamp_module.simplify(result.path, e, simp_settings, sampler)
                 results.append(vamp.results_to_dict(result, simple))
 
-        df = pd.DataFrame.from_dict(results)
+        df = pd.DataFrame(results)
 
         # Convert to microseconds
         df["planning_time"] = df["planning_time"].dt.microseconds

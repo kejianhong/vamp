@@ -322,11 +322,14 @@ def main(
     # there and the robot finishes with both feet on the final rail.
     last = len(RAIL_X) - 1
     targets = list(range(START_RAIL + 1, len(RAIL_X))) + [last]
-    feet_on = {"right": START_RAIL, "left": None}
+    feet_on: dict[str, int | None] = {"right": START_RAIL, "left": None}
     config = START
     waypoints = [START[np.newaxis, :]]
     for target_rail in targets:
-        moving = "left" if feet_on["left"] is None or feet_on["left"] < feet_on["right"] else "right"
+        left_rail = feet_on["left"]
+        right_rail = feet_on["right"]
+        assert right_rail is not None
+        moving = "left" if left_rail is None or left_rail < right_rail else "right"
         pinned = "right" if moving == "left" else "left"
 
         # Rails a foot touches during this step leave the collision environment: the
@@ -359,7 +362,7 @@ def main(
         server.scene.add_box(
             "/environment/floor",
             color=(120, 120, 120),
-            dimensions=tuple(2 * h for h in FLOOR_HALF_EXTENTS),
+            dimensions=(float(2 * FLOOR_HALF_EXTENTS[0]), float(2 * FLOOR_HALF_EXTENTS[1]), float(2 * FLOOR_HALF_EXTENTS[2])),
             position=np.array(FLOOR_CENTER),
         )
         for i, x in enumerate(RAIL_X):

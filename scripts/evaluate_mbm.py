@@ -1,5 +1,5 @@
 import time
-from typing import List, Union
+from typing import Any, Dict, List, Union
 
 import numpy as np
 import pandas as pd
@@ -42,6 +42,7 @@ def main(
 
     tick = time.perf_counter()
     results = []
+    pointcloud_results: Dict[str, Any] = {}
     for name, pset in problems.items():
         if name not in problem:
             continue
@@ -108,7 +109,7 @@ def main(
         print(f"No problems solved ({failed_problems} failed); nothing to report.")
         return
 
-    df = pd.DataFrame.from_dict(results)
+    df = pd.DataFrame(results)
 
     # Convert to microseconds
     df["planning_time"] = df["planning_time"].dt.microseconds

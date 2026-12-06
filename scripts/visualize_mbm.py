@@ -1,5 +1,6 @@
 import pickle
 from pathlib import Path
+from typing import Any
 
 from fire import Fire
 
@@ -36,6 +37,10 @@ def main(
         planner,
         **kwargs,
     )
+
+    result: Any = None
+    filtered_pc: Any = None
+    plan: Any = None
 
     if not problem:
         problem = list(data["problems"].keys())[0]

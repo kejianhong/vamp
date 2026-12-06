@@ -3,17 +3,19 @@ import time
 from colorsys import hsv_to_rgb
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Sequence, Union, cast
 from zlib import crc32
 
 import numpy as np
-import pybullet as pb
+import pybullet as _pb
 import xmltodict
-from pybullet_utils.bullet_client import BulletClient
+from pybullet_utils.bullet_client import BulletClient  # pyright: ignore[reportMissingTypeStubs]
 
 from .disable_rendering import DisableRendering
 from .redirect_stream import RedirectStream
 from .typing import *
+
+pb: Any = _pb
 
 
 def string_to_01(b: str) -> float:
@@ -38,8 +40,15 @@ def handle_color(name: Optional[str], color: Optional[Union[List[float], str]]) 
 @dataclass
 class PyBulletSimulator:
     client: BulletClient
+    skel_id: int
+    urdf: str
+    joints: List[int]
+    lows: List[float]
+    highs: List[float]
+    link_map: Dict[str, int]
+    objects: List[int]
 
-    def __init__(self, urdf: str, joints: List[str], visualize: bool = True):
+    def __init__(self, urdf: str, joints: List[str], visualize: bool = True) -> None:
         with RedirectStream(sys.stdout):
             if visualize:
                 self.client = BulletClient(connection_mode=pb.GUI)
@@ -57,14 +66,14 @@ class PyBulletSimulator:
                 self.skel_id = self.client.loadURDF(urdf, basePosition=(0, 0, 0), baseOrientation=(0, 0, 0, 1), useFixedBase=True, flags=pb.URDF_MAINTAIN_LINK_ORDER | pb.URDF_USE_SELF_COLLISION)
 
         if urdf and joints:
-            jtu = [[i.decode() if isinstance(i, bytes) else i for i in self.client.getJointInfo(self.skel_id, j)] for j in range(self.client.getNumJoints(self.skel_id))]
-            jt = sorted(filter(lambda ji: ji[1] in joints, jtu), key=lambda ji: joints.index(ji[1]))
+            jtu: List[List[Any]] = [[i.decode() if isinstance(i, bytes) else i for i in self.client.getJointInfo(self.skel_id, j)] for j in range(self.client.getNumJoints(self.skel_id))]
+            jt: List[List[Any]] = sorted(filter(lambda ji: ji[1] in joints, jtu), key=lambda ji: joints.index(ji[1]))
 
-            self.joints = [ji[0] for ji in jt]
-            self.lows = [ji[8] for ji in jt]
-            self.highs = [ji[9] for ji in jt]
+            self.joints = [int(ji[0]) for ji in jt]
+            self.lows = [float(ji[8]) for ji in jt]
+            self.highs = [float(ji[9]) for ji in jt]
 
-            self.link_map = {ji[12]: ji[0] for ji in jtu}
+            self.link_map = {str(ji[12]): int(ji[0]) for ji in jtu}
 
             if urdf:
                 srdffiles = list(Path(urdf).parent.glob("*.srdf"))
@@ -79,7 +88,7 @@ class PyBulletSimulator:
                         l2x = self.link_map[link2] if link2 in self.link_map else -1
                         self.client.setCollisionFilterPair(0, 0, l1x, l2x, False)
 
-    def set_joint_positions(self, positions: List[float]):
+    def set_joint_positions(self, positions: List[float]) -> None:
         for joint, value in zip(self.joints, positions):
             self.client.resetJointState(self.skel_id, joint, value, targetVelocity=0)
 
@@ -88,7 +97,7 @@ class PyBulletSimulator:
         dists = list(point[8] for point in self.client.getContactPoints())
         return bool(dists) and min(dists) < 0
 
-    def set_camera(self, position: Position, look_at: Position):
+    def set_camera(self, position: Position, look_at: Position) -> None:
         dx = position[0] - look_at[0]
         dy = position[1] - look_at[1]
         dz = position[2] - look_at[2]
@@ -109,7 +118,7 @@ class PyBulletSimulator:
         rot_xyzw: XYZWQuaternion,
         name: Optional[str] = None,
         color: Optional[Union[List[float], str]] = None,
-    ):
+    ) -> Optional[int]:
         with DisableRendering(self.client):
             vis_shape_id = self.client.createVisualShape(
                 pb.GEOM_CAPSULE,
@@ -143,7 +152,7 @@ class PyBulletSimulator:
         rot_xyzw: XYZWQuaternion,
         name: Optional[str] = None,
         color: Optional[Union[List[float], str]] = None,
-    ):
+    ) -> Optional[int]:
         with DisableRendering(self.client):
             vis_shape_id = self.client.createVisualShape(
                 pb.GEOM_CYLINDER,
@@ -176,7 +185,7 @@ class PyBulletSimulator:
         rot_xyzw: XYZWQuaternion,
         name: Optional[str] = None,
         color: Optional[Union[List[float], str]] = None,
-    ):
+    ) -> Optional[int]:
 
         with DisableRendering(self.client):
             vis_shape_id = self.client.createVisualShape(
@@ -208,7 +217,7 @@ class PyBulletSimulator:
         position: Position,
         name: Optional[str] = None,
         color: Optional[Union[List[float], str]] = None,
-    ):
+    ) -> int:
 
         with DisableRendering(self.client):
             vis_shape_id = self.client.createVisualShape(
@@ -233,10 +242,10 @@ class PyBulletSimulator:
 
             return multibody_id
 
-    def update_object_position(self, multibody_id: int, position: Position, rot_xywz: XYZWQuaternion = [0, 0, 0, 1]):
+    def update_object_position(self, multibody_id: int, position: Position, rot_xywz: XYZWQuaternion = [0, 0, 0, 1]) -> None:
         self.client.resetBasePositionAndOrientation(multibody_id, position, rot_xywz)
 
-    def add_height_map(self, height_file: Path, texture_file: Optional[Path] = None, scale: Vector3 = [1, 1, 1], center: Position = [0.0, 0.0, 0.0]):
+    def add_height_map(self, height_file: Path, texture_file: Optional[Path] = None, scale: Vector3 = [1, 1, 1], center: Position = [0.0, 0.0, 0.0]) -> None:
         with DisableRendering(self.client), RedirectStream(sys.stdout), RedirectStream(sys.stderr):
             shape_id = self.client.createCollisionShape(shapeType=pb.GEOM_HEIGHTFIELD, meshScale=scale, fileName=str(height_file))
 
@@ -248,7 +257,7 @@ class PyBulletSimulator:
 
             self.client.changeVisualShape(terrain, -1, rgbaColor=[1, 1, 1, 1])
 
-    def add_environment_from_problem_dict(self, problem: Dict[str, Any], add_names: bool = True):
+    def add_environment_from_problem_dict(self, problem: Dict[str, Any], add_names: bool = True) -> None:
         with DisableRendering(self.client), RedirectStream(sys.stdout), RedirectStream(sys.stderr):
             for obj in problem["sphere"]:
                 self.add_sphere(
@@ -277,7 +286,7 @@ class PyBulletSimulator:
                     obj["name"],
                 )
 
-    def draw_roadmap(self, fk_function, roadmap):
+    def draw_roadmap(self, fk_function: Any, roadmap: Any) -> None:
         with DisableRendering(self.client), RedirectStream(sys.stdout), RedirectStream(sys.stderr):
             for i, edge_list in enumerate(roadmap.edges):
                 for edge in edge_list:
@@ -285,34 +294,31 @@ class PyBulletSimulator:
                     b = fk_function(roadmap[edge])[-1]
                     self.client.addUserDebugLine([a.x, a.y, a.z], [b.x, b.y, b.z])
 
-    def draw_pointcloud(self, pc, lifetime: float = 0.0, pointsize: int = 3):
+    def draw_pointcloud(self, pc: Sequence[Sequence[float]], lifetime: float = 0.0, pointsize: int = 3) -> None:
         maxes = np.max(pc, axis=0)
         colors = 0.8 * (pc / maxes)
         with DisableRendering(self.client), RedirectStream(sys.stdout), RedirectStream(sys.stderr):
             self.client.addUserDebugPoints(pc, colors, pointSize=pointsize, lifeTime=lifetime)
 
-    def clear_pointcloud(self):
+    def clear_pointcloud(self) -> None:
         with DisableRendering(self.client), RedirectStream(sys.stdout), RedirectStream(sys.stderr):
             self.client.removeAllUserDebugItems()
 
-    def play_once(self, plan):
+    def play_once(self, plan: Any) -> None:
         if not len(plan):
             print("""Path has no states!
             """)
             return
 
         plan_idx = 0
-        playing = True
-        moved = True
 
         while True:
             c = plan[plan_idx]
-            if isinstance(c, list):
-                c_list = c
-            elif isinstance(c, np.ndarray):
-                c_list = c.tolist()
+            if isinstance(c, np.ndarray):
+                values = cast(List[Any], c.tolist())
             else:
-                c_list = c.to_list()
+                values = cast(List[Any], c)
+            c_list = [float(v) for v in values]
 
             self.set_joint_positions(c_list)
 
@@ -322,7 +328,7 @@ class PyBulletSimulator:
 
             time.sleep(0.016)
 
-    def animate(self, plan, callback=None):
+    def animate(self, plan: Any, callback: Any = None) -> None:
         if not len(plan):
             print("""Path has no states!
             """)
@@ -342,12 +348,11 @@ Use left/right arrow keys to move through individual states."""
 
         while True:
             c = plan[plan_idx]
-            if isinstance(c, list):
-                c_list = c
-            elif isinstance(c, np.ndarray):
-                c_list = c.tolist()
+            if isinstance(c, np.ndarray):
+                values = cast(List[Any], c.tolist())
             else:
-                c_list = c.to_list()
+                values = cast(List[Any], c)
+            c_list = [float(v) for v in values]
 
             self.set_joint_positions(c_list)
 

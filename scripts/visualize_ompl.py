@@ -12,11 +12,6 @@ try:
 except:
     raise ImportError("Failed to import OMPL Python bindings.")
 
-try:
-    import pandas as pd
-except ImportError:
-    raise RuntimeError("pandas is not installed!")
-
 
 def solve(start, goals, simulator: vpb.PyBulletSimulator, planning_time: float = 30.0, planner: str = "RRTConnect", **kwargs):
     space = ob.RealVectorStateSpace()
